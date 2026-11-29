@@ -2341,16 +2341,20 @@ function walletCardNearestToScroll(){
 
 function walletCardMarkup(c, index) {
   const [primary,secondary]=walletPalette(c);
-  const light=false;
   const s=computeCardStatus(c);
   const dueText=isIsoDate(c.manualDueDate) ? fmtLong(new Date(c.manualDueDate+'T00:00:00')) : 'Date not set';
-  return `<article class="wallet-bank-card wallet-bank-card-compact${light?' wallet-light-card':''}"
+  const contactless='<svg class="wv-contactless" viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M8 8c6 4 6 8 0 12M14 5c8 5 8 13 0 18M20 2c9 7 9 17 0 24"/></svg>';
+  // v145: tall portrait card. Class names used by the carousel/long-press code are unchanged.
+  return `<article class="wallet-bank-card wallet-bank-card-compact wallet-v-card"
      style="--wallet-issuer:${primary};--wallet-issuer-dark:${secondary};--wallet-depth:${index + 1}" data-card-id="${esc(c.id)}"
      role="button" tabindex="0" aria-label="Open ${esc(c.bank)} ${esc(c.name)} card expenses">
-      <div class="wallet-bank-top"><div class="wallet-bank-title"><span class="wallet-issuer">${esc(c.bank)}</span><small>${esc(c.name)}</small></div><div class="wallet-card-brand-right">${c.pinned?'<span class="wallet-pinned-indicator" aria-label="Pinned card" title="Pinned">★</span>':''}${walletNetwork(c.network)}</div></div>
-      <div class="wallet-card-physical" aria-hidden="true"><span class="wallet-chip"><i></i><i></i><i></i><i></i></span><svg viewBox="0 0 28 28" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M8 8c6 4 6 8 0 12M14 5c8 5 8 13 0 18M20 2c9 7 9 17 0 24"/></svg></div>
-      <div class="wallet-bank-middle"><span>${c.last4?'•••• •••• •••• '+esc(c.last4):'Credit card'}</span><span class="wallet-due-status${s.paid?' is-paid':''}">${s.paid?'Paid':'Due '+esc(dueText)}</span></div>
-      <div class="wallet-bank-bottom"><div><small>Total due</small><strong>${money(s.currentDueSpent)}</strong></div><span class="wallet-card-chevron" aria-hidden="true">›</span></div>
+      <div class="wv-top"><span class="wallet-chip" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div class="wallet-card-brand-right">${c.pinned?'<span class="wallet-pinned-indicator" aria-label="Pinned card" title="Pinned">★</span>':''}${contactless}</div></div>
+      <div class="wv-mid"><span class="wallet-issuer">${esc(c.bank)}</span><em class="wv-product">${esc(c.name)}</em></div>
+      <div class="wv-bottom">
+        <div class="wv-meta"><span class="wv-number">${c.last4?'•••• '+esc(c.last4):'Credit card'}</span>${walletNetwork(c.network)}</div>
+        <div class="wv-amount-block"><small>Total due</small><strong>${money(s.currentDueSpent)}</strong></div>
+        <span class="wallet-due-status${s.paid?' is-paid':''}">${s.paid?'Paid':'Due '+esc(dueText)}</span>
+      </div>
     </article>`;
 }
 function walletCardActions(card) {
@@ -2374,14 +2378,18 @@ function walletCardActions(card) {
 }
 function walletDetailMarkup(card) {
   const s=computeCardStatus(card);
+  const [tint,tintDark]=walletPalette(card);
   const entries=(card.walletExpenses||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const niceDate=d=>isIsoDate(d)?fmtLong(new Date(d+'T00:00:00')):String(d||'');
+  const initial=t=>{const ch=String(t||'').trim().charAt(0);return ch?ch.toUpperCase():'•';};
   return `<div class="wallet-detail-actions">
     <button type="button" class="wallet-detail-primary" data-wallet-detail-action="add-expense">+ Add expense</button>
     <button type="button" class="wallet-detail-secondary" data-wallet-detail-action="paid">${s.paid?'Payment details':'Mark paid'}</button>
   </div>
   <div class="wallet-detail-list-title"><h2>Recent activity</h2><span>${entries.length} ${entries.length===1?'entry':'entries'}</span></div>
-  <div class="wallet-detail-expenses">${entries.length?entries.map(x=>`<div class="wallet-detail-expense-row">
-    <div><strong>${esc(x.title)}</strong><small>${esc(x.date)}</small></div>
+  <div class="wallet-detail-expenses" style="--tx-tint:${tint};--tx-tint-dark:${tintDark}">${entries.length?entries.map(x=>`<div class="wallet-detail-expense-row">
+    <span class="wallet-tx-icon" aria-hidden="true">${esc(initial(x.title))}</span>
+    <div><strong>${esc(x.title)}</strong><small>${esc(niceDate(x.date))}</small></div>
     <span>${money(x.amount)}</span>
     <button type="button" data-wallet-detail-action="delete-expense" data-expense-id="${esc(x.id)}" aria-label="Delete ${esc(x.title)}">×</button>
   </div>`).join(''):'<p class="wallet-detail-empty">No transactions for this card yet.</p>'}</div>`;
@@ -2446,6 +2454,7 @@ function renderWalletCards() {
   if($('walletCards'))$('walletCards').innerHTML=sorted.length?sorted.map(walletCardMarkup).join(''):
     '<div class="wallet-empty"><strong>No credit cards yet</strong><span>Add a card to track its due amount and expenses.</span><button class="primary" type="button" id="walletEmptyAdd">Add your first card</button></div>';
   if(!sorted.some(c=>c.id===selectedWalletCardId))selectedWalletCardId=sorted[0]?.id||null;
+  if($('walletCards'))$('walletCards').classList.toggle('is-single',sorted.length===1);
   armWalletCardLongPress();
   walletSetActiveCard(selectedWalletCardId,false);
   renderWalletDetail();
