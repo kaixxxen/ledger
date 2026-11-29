@@ -1,12 +1,7 @@
-Ledger v150 — Recurring statements and modal consistency (based on v149)
+# Ledger v151 — Numeric statement days
 
-GitHub: Replace app.js, styles.css and sw.js. Keep your current index.html and config.js.
+Based on v150. The credit-card Statement day dropdown now displays numbers only (1 through 31) without st/nd/rd/th suffixes.
 
-- Credit-card statement field now selects the recurring day of each month (1–31).
-- Short months clamp the statement day to that month's last calendar day.
-- Current statement cycle is recalculated from the calendar; due dates retain the days-after-statement rule and Philippine holidays/weekend adjustment for PHP.
-- Legacy v149 statement dates are migrated via their day-of-month without deleting balances or transactions.
-- Across existing modal button groups, Delete/Leave/Undo appear before Cancel; Cancel is last, including dynamically created wallet edit buttons.
-- Hover backgrounds use the existing rounded radii and inset spacing.
+Replace `app.js` and `sw.js` in GitHub. `styles.css` is unchanged from v150 and included for convenience. Keep your existing `index.html`, `config.js`, assets, and Supabase configuration.
 
-Notes: Philippine holiday list requires maintenance for future proclamations; confirm issuer policy for bank due-date treatment. No Supabase SQL changes.
+No database changes required. The recurring statement-date and Philippine working-day calculations remain unchanged.
