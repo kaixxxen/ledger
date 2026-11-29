@@ -148,19 +148,15 @@
   <!-- CARDS PAGE: manual dues replace transaction logging. Old ledger records are retained in storage. -->
   <section class="page" id="page-expenses" hidden>
     <div id="walletMainView">
-      <header class="top cards-page-heading"><h1>Cards</h1></header>
-      <p class="cards-page-caption">Swipe through your cards to see their transactions.</p>
-      <div class="wallet-toolbar"><h2>My cards</h2><span id="walletCount" class="fine"></span></div>
+      <header class="top cards-page-heading"><h1>Cards</h1><span id="walletCount" class="wallet-page-count" aria-live="polite"></span></header>
       <div id="walletCards" class="wallet-card-list wallet-card-carousel" role="region" aria-label="Swipe between credit cards" aria-live="off" tabindex="0"></div>
       <div id="walletCarouselPosition" class="wallet-carousel-position" aria-live="polite"></div>
       <section class="wallet-transactions-panel" id="walletTransactionsPanel" aria-label="Selected card transactions">
         <header class="wallet-transactions-header">
           <div class="wallet-transactions-heading"><h2 id="walletDetailHeading">Transactions</h2><p id="walletSelectedLabel" class="fine"></p></div>
-          <button type="button" id="walletDetailMenu" class="wallet-detail-menu" aria-label="Selected card options">•••</button>
         </header>
         <div id="walletDetailContent"></div>
       </section>
-      <p class="wallet-disclaimer">Swipe cards to switch transactions. Hold a card for edit or delete options.</p>
     </div>
   </section>
 
@@ -927,6 +923,19 @@
         <datalist id="cardBanksList"><option value="BDO"><option value="BPI"><option value="Metrobank"><option value="UnionBank"><option value="RCBC"><option value="Security Bank"><option value="EastWest"><option value="PNB"><option value="Landbank"><option value="Chinabank"><option value="Maybank"><option value="HSBC"><option value="Citi"><option value="AUB"><option value="Maya"></datalist>
       </div>
       <div><label class="lbl" for="cardName">Card product / type</label><input id="cardName" type="text" required maxlength="70" placeholder="e.g. Gold Rewards, Platinum, World Elite"></div>
+      <div class="wallet-color-field"><label class="lbl" for="cardColor">Card color</label>
+        <input type="hidden" id="cardColor" value="auto">
+        <div class="wallet-color-picker" id="walletColorPicker" role="group" aria-label="Choose credit card color">
+          <button type="button" data-wallet-color="auto" class="wallet-color-choice is-selected" aria-label="Default card color" aria-pressed="true" title="Default" style="--choice-color:#39455e">✦</button>
+          <button type="button" data-wallet-color="sapphire" class="wallet-color-choice" aria-label="Sapphire blue" aria-pressed="false" title="Sapphire" style="--choice-color:#304e81"></button>
+          <button type="button" data-wallet-color="amethyst" class="wallet-color-choice" aria-label="Amethyst purple" aria-pressed="false" title="Amethyst" style="--choice-color:#66508d"></button>
+          <button type="button" data-wallet-color="teal" class="wallet-color-choice" aria-label="Teal" aria-pressed="false" title="Teal" style="--choice-color:#276d70"></button>
+          <button type="button" data-wallet-color="rose" class="wallet-color-choice" aria-label="Rose" aria-pressed="false" title="Rose" style="--choice-color:#93556e"></button>
+          <button type="button" data-wallet-color="champagne" class="wallet-color-choice" aria-label="Champagne" aria-pressed="false" title="Champagne" style="--choice-color:#8b6c48"></button>
+          <button type="button" data-wallet-color="sage" class="wallet-color-choice" aria-label="Sage" aria-pressed="false" title="Sage" style="--choice-color:#4b756a"></button>
+          <button type="button" data-wallet-color="graphite" class="wallet-color-choice" aria-label="Graphite" aria-pressed="false" title="Graphite" style="--choice-color:#34363b"></button>
+        </div>
+      </div>
       <div class="row2 wallet-form-row"><div><label class="lbl" for="cardNetwork">Card network</label><select id="cardNetwork"><option value="visa">Visa</option><option value="mastercard">Mastercard</option><option value="jcb">JCB</option><option value="amex">American Express</option><option value="other">Other</option></select></div>
         <div><label class="lbl" for="cardLast4">Last 4 digits (optional)</label><input type="text" id="cardLast4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="1234"></div></div>
       <div class="row2 wallet-form-row"><div><label class="lbl" for="cardDueAmount">Starting balance / due</label><input id="cardDueAmount" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" required></div>

@@ -228,6 +228,9 @@ function normalize(raw) {
     last4: /^\d{4}$/.test(String((c && c.last4) || '')) ? String(c.last4) : '',
     dueAmount: Math.max(0, Number(c && c.dueAmount) || 0),
     manualDueDate: String((c && c.manualDueDate) || ''),
+    walletColor: ['auto','sapphire','amethyst','teal','rose','champagne','sage','graphite'].includes(c?.walletColor) ? c.walletColor : 'auto',
+    pinned: Boolean(c?.pinned),
+    displayOrder: c?.displayOrder != null && Number.isFinite(Number(c.displayOrder)) ? Number(c.displayOrder) : null,
     walletExpenses: (Array.isArray(c && c.walletExpenses) ? c.walletExpenses : []).filter(x => x && Number(x.amount) > 0).map(x => ({ id: String(x.id || 'we_' + Math.random()), title: String(x.title || 'Expense').slice(0,100), amount: Math.round(Number(x.amount)*100)/100, date: isIsoDate(x.date) ? x.date : today() })),
 
     lastPaid: String((c && c.lastPaid) || ''),
@@ -483,6 +486,7 @@ function openCardModal(cardToEdit) {
   const field=(key,value)=>{if($(key))$(key).value=value;};
   field('cardBank',cardToEdit?.bank || ''); field('cardName',cardToEdit?.name || '');
   field('cardNetwork',cardToEdit?.network || 'visa'); field('cardLast4',cardToEdit?.last4 || '');
+  walletSetColorChoice(cardToEdit?.walletColor || 'auto');
   field('cardDueAmount',cardToEdit?.dueAmount ?? '');
   field('cardManualDueDate',cardToEdit?.manualDueDate || '');
   field('cardStmtDay',cardToEdit?.statementDay || 15); field('cardDueDays',cardToEdit?.dueDaysAfter || 21);
@@ -2243,7 +2247,51 @@ const WALLET_PASTELS = [
   ['#36577C','#192940'], // midnight blue
   ['#426157','#202F36']  // deep sage
 ];
+const WALLET_COLOR_NAMES=['auto','sapphire','amethyst','teal','rose','champagne','sage','graphite'];
+const WALLET_COLOR_VALUES={
+  sapphire:['#304E81','#14243E'],amethyst:['#66508D','#30213F'],teal:['#276D70','#12363F'],
+  rose:['#93556E','#432333'],champagne:['#8B6C48','#3E3028'],sage:['#4B756A','#213A38'],
+  graphite:['#42454B','#1D2026']
+};
+function walletSetColorChoice(value){
+  const chosen=WALLET_COLOR_NAMES.includes(value)?value:'auto';
+  if($('cardColor')) $('cardColor').value=chosen;
+  $$('#walletColorPicker [data-wallet-color]').forEach(el=>{
+    const selected=el.dataset.walletColor===chosen;
+    el.classList.toggle('is-selected',selected);
+    el.setAttribute('aria-pressed',String(selected));
+  });
+}
+function walletOrderedCards(){
+  const list=(state.cards||[]).filter(c=>c.type!=='debit');
+  return list.slice().sort((a,b)=>{
+    if(Boolean(a.pinned)!==Boolean(b.pinned)) return a.pinned?-1:1;
+    if(a.displayOrder!=null||b.displayOrder!=null){
+      const ao=a.displayOrder??Number.MAX_SAFE_INTEGER,bo=b.displayOrder??Number.MAX_SAFE_INTEGER;
+      if(ao!==bo)return ao-bo;
+    }
+    return String(a.manualDueDate||'9999').localeCompare(String(b.manualDueDate||'9999'));
+  });
+}
+function walletMoveCard(id,direction){
+  const ordered=walletOrderedCards();
+  const from=ordered.findIndex(c=>c.id===id);
+  const to=from+direction;
+  if(from<0||to<0||to>=ordered.length||Boolean(ordered[from].pinned)!==Boolean(ordered[to].pinned))return;
+  [ordered[from],ordered[to]]=[ordered[to],ordered[from]];
+  ordered.forEach((card,i)=>{card.displayOrder=i;});
+  save();renderAll();walletSetActiveCard(id,true);
+}
+function walletPinCard(id){
+  const card=state.cards.find(c=>c.id===id);if(!card)return;
+  card.pinned=!card.pinned;
+  // Assign explicit ordering so newly pinned cards stay in a predictable position.
+  const sorted=walletOrderedCards();sorted.forEach((c,i)=>{c.displayOrder=i;});
+  save();renderAll();walletSetActiveCard(id,true);
+  toast(card.pinned?'Card pinned':'Card unpinned');
+}
 function walletPalette(card) {
+  if(WALLET_COLOR_VALUES[card?.walletColor])return WALLET_COLOR_VALUES[card.walletColor];
   const seed=String(card?.id || `${card?.bank || ''}:${card?.name || ''}`);
   let hash=0;
   for(let i=0;i<seed.length;i++) hash=(hash*31+seed.charCodeAt(i))|0;
@@ -2299,7 +2347,7 @@ function walletCardMarkup(c, index) {
   return `<article class="wallet-bank-card wallet-bank-card-compact${light?' wallet-light-card':''}"
      style="--wallet-issuer:${primary};--wallet-issuer-dark:${secondary};--wallet-depth:${index + 1}" data-card-id="${esc(c.id)}"
      role="button" tabindex="0" aria-label="Open ${esc(c.bank)} ${esc(c.name)} card expenses">
-      <div class="wallet-bank-top"><div class="wallet-bank-title"><span class="wallet-issuer">${esc(c.bank)}</span><small>${esc(c.name)}</small></div>${walletNetwork(c.network)}</div>
+      <div class="wallet-bank-top"><div class="wallet-bank-title"><span class="wallet-issuer">${esc(c.bank)}</span><small>${esc(c.name)}</small></div><div class="wallet-card-brand-right">${c.pinned?'<span class="wallet-pinned-indicator" aria-label="Pinned card" title="Pinned">★</span>':''}${walletNetwork(c.network)}</div></div>
       <div class="wallet-card-physical" aria-hidden="true"><span class="wallet-chip"><i></i><i></i><i></i><i></i></span><svg viewBox="0 0 28 28" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M8 8c6 4 6 8 0 12M14 5c8 5 8 13 0 18M20 2c9 7 9 17 0 24"/></svg></div>
       <div class="wallet-bank-middle"><span>${c.last4?'•••• •••• •••• '+esc(c.last4):'Credit card'}</span><span class="wallet-due-status${s.paid?' is-paid':''}">${s.paid?'Paid':'Due '+esc(dueText)}</span></div>
       <div class="wallet-bank-bottom"><div><small>Total due</small><strong>${money(s.currentDueSpent)}</strong></div><span class="wallet-card-chevron" aria-hidden="true">›</span></div>
@@ -2307,7 +2355,14 @@ function walletCardMarkup(c, index) {
 }
 function walletCardActions(card) {
   if(!card) return;
+  const ordered=walletOrderedCards();
+  const ix=ordered.findIndex(c=>c.id===card.id);
+  const canEarlier=ix>0 && Boolean(ordered[ix-1].pinned)===Boolean(card.pinned);
+  const canLater=ix>=0 && ix<ordered.length-1 && Boolean(ordered[ix+1].pinned)===Boolean(card.pinned);
   showActionSheet(`${card.bank} · ${card.name}`, card.last4?`•••• ${card.last4}`:'Credit card', [
+    {text:card.pinned?'Unpin card':'Pin card',action:()=>walletPinCard(card.id)},
+    ...(canEarlier?[{text:'Move card earlier',action:()=>walletMoveCard(card.id,-1)}]:[]),
+    ...(canLater?[{text:'Move card later',action:()=>walletMoveCard(card.id,1)}]:[]),
     {text:'Edit card details',action:()=>openCardModal(card)},
     {text:'Delete card',danger:true,action:()=>{
       if(!confirm(`Delete ${card.bank} ${card.name} and its saved expenses? This cannot be undone.`)) return;
@@ -2382,11 +2437,11 @@ function closeWalletExpenseModal() {
 }
 function renderWalletCards() {
   const all=(state.cards||[]).filter(c=>c.type!=='debit');
-  const sorted=all.slice().sort((a,b)=>String(a.manualDueDate||'9999').localeCompare(String(b.manualDueDate||'9999')));
+  const sorted=walletOrderedCards();
   const statuses=sorted.map(computeCardStatus);
   const openCards=statuses.filter(c=>!c.paid);
   const total=openCards.reduce((v,c)=>v+c.currentDueSpent,0);
-  if($('walletCount'))$('walletCount').textContent=`${all.length} saved`;
+  if($('walletCount'))$('walletCount').textContent=`${all.length} ${all.length===1?'card':'cards'}`;
   const upcoming=openCards.filter(c=>isIsoDate(c.manualDueDate)).sort((a,b)=>a.daysLeft-b.daysLeft)[0];
   if($('walletCards'))$('walletCards').innerHTML=sorted.length?sorted.map(walletCardMarkup).join(''):
     '<div class="wallet-empty"><strong>No credit cards yet</strong><span>Add a card to track its due amount and expenses.</span><button class="primary" type="button" id="walletEmptyAdd">Add your first card</button></div>';
@@ -3631,6 +3686,7 @@ function bind() {
     const bank=($('cardBank')?.value||'').trim();
     const name=($('cardName')?.value||'').trim();
     const network=$('cardNetwork')?.value||'visa';
+    const walletColor=$('cardColor')?.value||'auto';
     const last4=($('cardLast4')?.value||'').trim();
     const dueAmount=Number($('cardDueAmount')?.value);
     const manualDueDate=$('cardManualDueDate')?.value||'';
@@ -3640,7 +3696,7 @@ function bind() {
     const existing=state.cards.find(c=>c.id===id);
     // Changing due date or amount starts a new statement and resets its paid mark.
     const resetPaid=existing&&(existing.manualDueDate!==manualDueDate||Number(existing.dueAmount)!==dueAmount);
-    saveCard({id,type:'credit',bank,name,network,last4,dueAmount,manualDueDate,
+    saveCard({id,type:'credit',bank,name,network,last4,dueAmount,manualDueDate,walletColor,
       statementDay:existing?.statementDay||15,dueDaysAfter:existing?.dueDaysAfter||21,
       lastPaid:resetPaid?'':(existing?.lastPaid||''),paidOn:resetPaid?'':(existing?.paidOn||'')});
     closeCardModal();toast('Credit card saved');
@@ -3669,7 +3725,7 @@ function bind() {
     if(card)walletSetActiveCard(card.dataset.cardId,true);
   });
 
-  on('walletDetailMenu','click',()=>walletCardActions(state.cards.find(c=>c.id===selectedWalletCardId)));
+  on('walletColorPicker','click',e=>{const button=e.target.closest('[data-wallet-color]');if(button)walletSetColorChoice(button.dataset.walletColor);});
   on('walletDetailContent','click',e=>{
     const el=e.target.closest('[data-wallet-detail-action]');if(!el)return;
     const c=state.cards.find(card=>card.id===selectedWalletCardId);if(!c)return;

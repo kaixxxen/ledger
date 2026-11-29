@@ -1,16 +1,14 @@
-# Ledger v141 — Standard credit-card proportions
+# Ledger v142 — Card preferences and streamlined Cards page
 
-Baseline: v140 Premium Cards.
+Based on v141. Cards page only:
+- Removed the two swipe instructions and My cards subheader.
+- Moved saved-card count beside Cards title.
+- Removed redundant three-dot menu; press and hold or right-click a card for options.
+- Added a color chooser to Add/Edit Card. Existing cards keep their deterministic color unless changed.
+- Added Pin/Unpin and Move earlier/later to the card long-press menu. Pinned cards appear first.
+- Card color, pin status and order are stored in existing card records and included in account sync snapshots.
+- Preserved carousel and selected-card transaction synchronization.
 
-Changes:
-- Removed the duplicate Add Card button from the top of the Cards page.
-- Kept the global floating + dock's Add Card action unchanged.
-- Resized the horizontally swipeable credit cards to the standard ISO/IEC 7810 ID-1 ratio of 85.60 mm × 53.98 mm (approximately 1.586:1).
-- Tightened the card's internal spacing and chip size without removing the bank, card type, network, masked number, due date, or total due.
-- Preserved desktop two-column layout and mobile carousel.
+Replace app.js, index.html, styles.css and sw.js. Do not replace config.js or google-picker-config.js.
 
-Files: app.js, index.html, styles.css, sw.js. Replace all four files to ensure the HTML and updated service-worker cache remain in sync. Keep config.js, google-picker-config.js, and your own images unchanged.
-
-Preview images: preview_390.png, preview_1440.png, preview_320.png, preview_768.png. These are isolated renders of v141 stylesheet and matching card markup using illustrative data—not a live authenticated Ledger screenshot.
-
-Tests: JavaScript syntax, card aspect ratio and content overflow at 320/390/768/1440px, ZIP integrity. Live Google OAuth, Supabase synchronization, and native iOS Safari were not tested.
+Local test credentials/cloud sync not available. Keep v141 backup.
