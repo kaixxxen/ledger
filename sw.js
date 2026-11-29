@@ -1,4 +1,4 @@
-const CACHE='ledger-v135-card-subpages';
+const CACHE='ledger-v136-pastel-wallet-stack';
 const SHELL = [
   'index.html', 'styles.css', 'app.js', 'config.js', 'google-picker-config.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'

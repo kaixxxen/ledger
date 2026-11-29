@@ -1,5 +1,10 @@
-# Ledger v135 — Credit card subpages
+# Ledger v136 — pastel stacked cards + geometric typography
 
-Based on v134. Each compact credit-card tile opens a dedicated subpage with the card summary, Add expense, Mark paid and its expense list. Hold a tile (or right-click it) to open Edit card details / Delete card / Cancel. The subpage also has an options menu. No schema migration; no changes to authentication or Bill Splitter/Routes.
+Starting point: v135. Updates are limited to the Cards look and app typography.
 
-Replace app.js, index.html, styles.css and sw.js on GitHub. Keep config.js and Google Picker settings unchanged. v134 remains the rollback version.
+- Stacked Apple Wallet-like cards with exposed clickable upper portions. Card detail pages, long-press edit/delete/cancel and expenses remain unchanged.
+- Soft issuer-neutral pastel palette, deterministically selected per saved card ID, with dark text and monochrome network markings.
+- Outfit font via Google Fonts: a free, commercially usable lookalike to Gilroy. **This is not the actual paid Gilroy font.**
+- No auth, database, settlement, or Routes code changes. No migration required.
+
+Replace: index.html, styles.css, app.js, sw.js. Keep existing config.js and Google Picker config. Keep v135 rollback.

@@ -30,26 +30,19 @@
       var s = localStorage.getItem('ledger.fontScale');
       if (['1', '1.1', '1.2', '1.35'].indexOf(s) > -1) d.style.setProperty('--fs-scale', s);
     } catch (e) {}
-    // Safari, Chrome, Firefox, and installed PWAs on Apple hardware should
-    // use the platform's native San Francisco system font, not web-loaded Inter.
+    // Use one geometric sans everywhere. Keep data-os for existing iOS layout rules.
     var ua = navigator.userAgent || '';
     var platform = navigator.platform || '';
     var ios = /iPhone|iPad|iPod/i.test(ua) || (/^Mac/i.test(platform) && navigator.maxTouchPoints > 1);
-    var apple = ios || /Macintosh|Mac OS X/i.test(ua) || /^Mac/i.test(platform);
     if (ios) d.setAttribute('data-os', 'ios');
-    if (apple) {
-      d.setAttribute('data-apple-font', 'true');
-    } else {
-      // Load Inter only on non-Apple platforms; avoid an unnecessary font fetch on Apple.
-      var preconnect = document.createElement('link');
-      preconnect.rel = 'preconnect';
-      preconnect.href = 'https://fonts.googleapis.com';
-      document.head.appendChild(preconnect);
-      var fontLink = document.createElement('link');
-      fontLink.rel = 'stylesheet';
-      fontLink.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap';
-      document.head.appendChild(fontLink);
-    }
+    var preconnect = document.createElement('link');
+    preconnect.rel = 'preconnect';
+    preconnect.href = 'https://fonts.googleapis.com';
+    document.head.appendChild(preconnect);
+    var fontLink = document.createElement('link');
+    fontLink.rel = 'stylesheet';
+    fontLink.href = 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap';
+    document.head.appendChild(fontLink);
   })();
 </script>
 <link rel="stylesheet" href="styles.css">

@@ -2219,16 +2219,21 @@ function importCsv(file) {
 }
 
 // v133: Cards dashboard. Card product, network, and last four digits distinguish same-bank cards.
-const CARD_BRAND_COLORS = {
-  bdo:['#06428a','#153e7a'], bpi:['#9d1227','#5d0d19'], metrobank:['#e4e6eb','#b9c0cb'],
-  unionbank:['#c72938','#671920'], rcbc:['#174b87','#0b284e'], 'security bank':['#2170a9','#112c59'],
-  eastwest:['#7c1d77','#38123a'], pnb:['#164780','#142d54'], landbank:['#116b4e','#174b3d'],
-  chinabank:['#c22f39','#861e25'], maybank:['#e9c847','#b79832'], hsbc:['#dddddd','#a8abb4'],
-  citi:['#2260a0','#173d6b'], aub:['#234f8d','#142d50'], maya:['#1a7a48','#104f32']
-};
-function walletPalette(bank) {
-  const key=String(bank||'').toLowerCase().replace(/[^a-z0-9 ]/g,'').trim();
-  return CARD_BRAND_COLORS[key] || ['#34373c','#26282d'];
+// v136: issuer-neutral pastels. Stable color per saved card, independent of bank.
+const WALLET_PASTELS = [
+  ['#C5B4F0','#B39DEC'],  // lilac
+  ['#B7E5B4','#A7DBA5'],  // mint
+  ['#F1C3BA','#E9B0A4'],  // blush
+  ['#BBDFF0','#A5D0E6'],  // ice
+  ['#F5E1AB','#ECD494'],  // butter
+  ['#E8C5DF','#DBB2D0'],  // orchid
+  ['#C7D1F2','#B3C2E8']   // periwinkle
+];
+function walletPalette(card) {
+  const seed=String(card?.id || `${card?.bank || ''}:${card?.name || ''}`);
+  let hash=0;
+  for(let i=0;i<seed.length;i++) hash=(hash*31+seed.charCodeAt(i))|0;
+  return WALLET_PASTELS[(hash>>>0)%WALLET_PASTELS.length];
 }
 function walletNetwork(network) {
   const n=String(network||'').toLowerCase();
@@ -2237,13 +2242,13 @@ function walletNetwork(network) {
 }
 let selectedWalletCardId = null;
 let walletIgnoreNextClick = false;
-function walletCardMarkup(c) {
-  const [primary,secondary]=walletPalette(c.bank);
-  const light=['metrobank','maybank','hsbc'].includes(String(c.bank).toLowerCase());
+function walletCardMarkup(c, index) {
+  const [primary,secondary]=walletPalette(c);
+  const light=true;
   const s=computeCardStatus(c);
   const dueText=isIsoDate(c.manualDueDate) ? fmtLong(new Date(c.manualDueDate+'T00:00:00')) : 'Date not set';
   return `<article class="wallet-bank-card wallet-bank-card-compact${light?' wallet-light-card':''}"
-     style="--wallet-issuer:${primary};--wallet-issuer-dark:${secondary}" data-card-id="${esc(c.id)}"
+     style="--wallet-issuer:${primary};--wallet-issuer-dark:${secondary};--wallet-depth:${index + 1}" data-card-id="${esc(c.id)}"
      role="button" tabindex="0" aria-label="Open ${esc(c.bank)} ${esc(c.name)} card expenses">
       <div class="wallet-bank-top"><div class="wallet-bank-title"><span class="wallet-issuer">${esc(c.bank)}</span><small>${esc(c.name)}</small></div>${walletNetwork(c.network)}</div>
       <div class="wallet-bank-middle"><span>${c.last4?'•••• '+esc(c.last4):'Credit card'}</span><span class="wallet-due-status${s.paid?' is-paid':''}">${s.paid?'Paid':'Due '+esc(dueText)}</span></div>
@@ -2263,8 +2268,8 @@ function walletCardActions(card) {
   ]);
 }
 function walletDetailMarkup(card) {
-  const [primary,secondary]=walletPalette(card.bank);
-  const light=['metrobank','maybank','hsbc'].includes(String(card.bank).toLowerCase());
+  const [primary,secondary]=walletPalette(card);
+  const light=true;
   const s=computeCardStatus(card);
   const entries=(card.walletExpenses||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const dueText=isIsoDate(card.manualDueDate)?fmtLong(new Date(card.manualDueDate+'T00:00:00')):'Set due date';
