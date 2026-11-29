@@ -1,6 +1,17 @@
 (() => {
 'use strict';
 
+// v148: Apple retains the native system font; Android and Windows use Plus Jakarta Sans.
+// iPadOS can identify as Macintosh, so detect touch-capable Mac-like devices too.
+try {
+  const platformName = String(navigator.platform || '');
+  const agent = String(navigator.userAgent || '');
+  const isApplePlatform = /iPhone|iPad|iPod|Macintosh|MacIntel|MacPPC|Mac68K/i.test(platformName + ' ' + agent)
+    && !/Windows|Android/i.test(agent);
+  document.documentElement.setAttribute('data-apple-font', String(isApplePlatform));
+} catch (_) { /* Keep the CSS fallback if device identification is unavailable. */ }
+
+
 const CFG = window.LEDGER_CONFIG || {};
 const CLOUD = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY);
 

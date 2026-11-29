@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
 /* =====================================================================
    Ledger · design system
    - One set of tokens (colour, type, radius, spacing, shadow) used everywhere
@@ -4828,4 +4829,143 @@ main .page {
   main .page {margin-inline:auto;}
   /* Preserve side-peeking carousel while keeping body panels on Bills gutters. */
   #page-expenses #walletMainView>#walletTransactionsPanel {margin-inline:0;}
+}
+
+
+/* =====================================================================
+   Ledger v148 — shared typography, header rhythm and compact controls
+   Bills is the visual size reference. Apple keeps its native system font.
+   All custom font tracking removed from app UI; bank-card decorative marks
+   retain their physical-card art treatment.
+   ===================================================================== */
+:root {
+  --ledger-heading-size: var(--fs-xl);
+  --ledger-section-size: var(--fs-lg);
+  --ledger-body-size: var(--fs-base);
+  --ledger-label-size: var(--fs-sm);
+  --ledger-header-height: 44px;
+  --ledger-control-height: 42px;
+  --ledger-control-gap: 8px;
+}
+:root:not([data-apple-font="true"]) {
+  --font-ui:'Plus Jakarta Sans',system-ui,'Segoe UI',Arial,sans-serif;
+  --font-num:'Plus Jakarta Sans',system-ui,'Segoe UI',Arial,sans-serif;
+}
+:root[data-apple-font="true"] {
+  --font-ui:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  --font-num:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+}
+/* Main screen headings align at the same top origin and share a font scale. */
+#page-home > .top,
+#page-expenses .cards-page-heading,
+#splitMainView > .top,
+#page-journeys > .routes-top,
+#page-settings > .top {
+  min-height:var(--ledger-header-height) !important;
+  height:auto !important;
+  padding:0 !important;
+  margin-top:0 !important;
+  margin-bottom:var(--gap) !important;
+  display:flex !important;
+  align-items:center !important;
+  gap:var(--ledger-control-gap) !important;
+  box-sizing:border-box !important;
+}
+#page-home > .top h1,
+#page-expenses .cards-page-heading h1,
+#splitMainView > .top h1,
+#page-journeys > .routes-top h1,
+#page-settings > .top h1 {
+  font-family:var(--font-ui) !important;
+  font-size:var(--ledger-heading-size) !important;
+  line-height:1.25 !important;
+  letter-spacing:normal !important;
+  font-weight:700 !important;
+  margin:0 !important;
+  min-width:0 !important;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+/* Section headers and copy use the same tokens in each major board. */
+#page-home .card-head h2,
+#page-expenses .wallet-toolbar h2,
+#page-expenses .wallet-transactions-heading h2,
+#page-split .section-title,
+#page-journeys .journey-content-head h2,
+#page-journeys #journeyItineraryHeading,
+#page-settings .card-head h2 {
+  font-family:var(--font-ui) !important;
+  font-size:var(--ledger-section-size) !important;
+  font-weight:700 !important;
+  line-height:1.3 !important;
+  letter-spacing:normal !important;
+  text-transform:none !important;
+}
+#app .fine,#app .muted,#app p,#app .lbl,#app small,#app .card,
+#app .bill-card,#app .journey-tile,#app .wallet-transactions-panel {
+  font-family:var(--font-ui);
+  letter-spacing:normal;
+}
+#app .lbl,#app .modal-card label,#app .route-modal-card label {
+  letter-spacing:normal !important;
+  text-transform:none;
+  line-height:1.4;
+}
+/* Share compact field dimensions without reducing the 42px touch target. */
+#app .modal-card input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+#app .modal-card select,
+#app .route-modal-card input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+#app .route-modal-card select {
+  box-sizing:border-box;
+  max-width:100%;
+  min-width:0;
+  min-height:var(--ledger-control-height);
+  height:var(--ledger-control-height);
+  padding:9px 12px;
+  font-family:var(--font-ui);
+  font-size:var(--ledger-label-size);
+  line-height:normal;
+  letter-spacing:normal;
+}
+#app .modal-card textarea,#app .route-modal-card textarea {
+  max-width:100%;min-width:0;letter-spacing:normal;
+}
+#app .primary,#app .secondary,#app .modal-actions button,
+#app .route-modal-card .primary,#app .route-modal-card .secondary {
+  min-height:var(--ledger-control-height);
+  padding:10px 14px;
+  border-radius:var(--radius-md);
+  font-family:var(--font-ui);
+  font-size:var(--ledger-body-size);
+  line-height:1.25;
+  letter-spacing:normal;
+}
+#app .top-actions,#app .split-header-actions,#page-journeys .route-top-actions {
+  gap:var(--ledger-control-gap) !important;
+  align-items:center;
+}
+#app .archive-icon-button,#app .bill-detail-icon-button,
+#page-journeys > .routes-top .archive-icon-button,
+#page-journeys > .routes-top .notification-toggle {
+  width:var(--ledger-control-height) !important;
+  height:var(--ledger-control-height) !important;
+  min-width:var(--ledger-control-height) !important;
+  min-height:var(--ledger-control-height) !important;
+  padding:0 !important;
+}
+#page-expenses .wallet-transactions-panel .wallet-detail-actions button {
+  min-height:var(--ledger-control-height);
+  padding:9px 12px;
+  font-size:var(--ledger-label-size);
+  line-height:1.25;
+  letter-spacing:normal;
+}
+/* Mobile headers, actions and sheet content share the same outer gutters. */
+@media(max-width:600px){
+  #page-home > .top,#page-expenses .cards-page-heading,
+  #splitMainView > .top,#page-journeys > .routes-top,
+  #page-settings > .top {min-height:44px !important;}
+  #app .modal-card,#app .route-modal-card{max-width:calc(100vw - 20px);}
+  #app .modal-card form,#app .route-modal-card form{min-width:0;}
 }
