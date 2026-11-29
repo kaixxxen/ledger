@@ -593,6 +593,7 @@ function route() {
   let name = (location.hash || '').replace('#', '');
   if (!PAGES.includes(name)) name = 'home';
   const prev = currentPage;
+  if(name!=='expenses' && selectedWalletCardId) closeWalletDetail();
   PAGES.forEach(p => {
     const el = $('page-' + p);
     if (el) el.hidden = p !== name;
@@ -2234,22 +2235,98 @@ function walletNetwork(network) {
   if(n==='mastercard') return '<span class="wallet-mastercard" aria-label="Mastercard"><i></i><i></i></span>';
   return `<span class="wallet-network-name">${esc(({visa:'VISA',jcb:'JCB',amex:'AMEX',other:'CARD'})[n]||'CARD')}</span>`;
 }
+let selectedWalletCardId = null;
+let walletIgnoreNextClick = false;
 function walletCardMarkup(c) {
-  const [primary,secondary] = walletPalette(c.bank);
-  const light = ['metrobank','maybank','hsbc'].includes(String(c.bank).toLowerCase());
+  const [primary,secondary]=walletPalette(c.bank);
+  const light=['metrobank','maybank','hsbc'].includes(String(c.bank).toLowerCase());
   const s=computeCardStatus(c);
-  const dueText = isIsoDate(c.manualDueDate) ? fmtLong(new Date(c.manualDueDate+'T00:00:00')) : 'Set due date';
-  return `<article class="wallet-bank-card${light?' wallet-light-card':''}" style="--wallet-issuer:${primary};--wallet-issuer-dark:${secondary}" data-card-id="${esc(c.id)}">
-    <div class="wallet-bank-top"><div class="wallet-bank-title"><span class="wallet-issuer">${esc(c.bank)}</span><small>${esc(c.name)}</small></div>${walletNetwork(c.network)}</div>
-    <div class="wallet-bank-middle"><span>${c.last4?'•••• '+esc(c.last4):'Credit card'}</span><span class="wallet-due-status${s.paid?' is-paid':''}">${s.paid?'Paid':'Due '+esc(dueText)}</span></div>
-    <div class="wallet-bank-bottom"><div><small>Total due</small><strong>${money(s.currentDueSpent)}</strong></div><div class="wallet-bank-actions"><button type="button" data-wallet-action="edit" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.bank)} ${esc(c.name)}">Edit</button><button type="button" data-wallet-action="paid" data-id="${esc(c.id)}">${s.paid?'Payment details':'Mark paid'}</button></div></div>
-    <div class="wallet-expense-section">
-      <button type="button" class="wallet-add-expense" data-wallet-action="add-expense" data-id="${esc(c.id)}"><span aria-hidden="true">+</span> Add expense</button>
-      <details class="wallet-expense-details"><summary>Expenses (${(c.walletExpenses||[]).length}) <span aria-hidden="true">⌄</span></summary>
-        <div class="wallet-expense-list">${(c.walletExpenses||[]).length ? c.walletExpenses.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(x=>`<div class="wallet-expense-row"><div><strong>${esc(x.title)}</strong><small>${esc(x.date)}</small></div><span>${money(x.amount)}</span><button type="button" data-wallet-action="delete-expense" data-id="${esc(c.id)}" data-expense-id="${esc(x.id)}" aria-label="Delete ${esc(x.title)}">×</button></div>`).join('') : '<p class="wallet-expense-empty">No expenses added to this card yet.</p>'}</div>
-      </details>
-    </div>
-  </article>`;
+  const dueText=isIsoDate(c.manualDueDate) ? fmtLong(new Date(c.manualDueDate+'T00:00:00')) : 'Date not set';
+  return `<article class="wallet-bank-card wallet-bank-card-compact${light?' wallet-light-card':''}"
+     style="--wallet-issuer:${primary};--wallet-issuer-dark:${secondary}" data-card-id="${esc(c.id)}"
+     role="button" tabindex="0" aria-label="Open ${esc(c.bank)} ${esc(c.name)} card expenses">
+      <div class="wallet-bank-top"><div class="wallet-bank-title"><span class="wallet-issuer">${esc(c.bank)}</span><small>${esc(c.name)}</small></div>${walletNetwork(c.network)}</div>
+      <div class="wallet-bank-middle"><span>${c.last4?'•••• '+esc(c.last4):'Credit card'}</span><span class="wallet-due-status${s.paid?' is-paid':''}">${s.paid?'Paid':'Due '+esc(dueText)}</span></div>
+      <div class="wallet-bank-bottom"><div><small>Total due</small><strong>${money(s.currentDueSpent)}</strong></div><span class="wallet-card-chevron" aria-hidden="true">›</span></div>
+    </article>`;
+}
+function walletCardActions(card) {
+  if(!card) return;
+  showActionSheet(`${card.bank} · ${card.name}`, card.last4?`•••• ${card.last4}`:'Credit card', [
+    {text:'Edit card details',action:()=>openCardModal(card)},
+    {text:'Delete card',danger:true,action:()=>{
+      if(!confirm(`Delete ${card.bank} ${card.name} and its saved expenses? This cannot be undone.`)) return;
+      state.cards=state.cards.filter(c=>c.id!==card.id);
+      if(selectedWalletCardId===card.id) closeWalletDetail();
+      save();renderAll();toast('Card deleted');
+    }}
+  ]);
+}
+function walletDetailMarkup(card) {
+  const [primary,secondary]=walletPalette(card.bank);
+  const light=['metrobank','maybank','hsbc'].includes(String(card.bank).toLowerCase());
+  const s=computeCardStatus(card);
+  const entries=(card.walletExpenses||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const dueText=isIsoDate(card.manualDueDate)?fmtLong(new Date(card.manualDueDate+'T00:00:00')):'Set due date';
+  return `<div class="wallet-detail-hero wallet-bank-card${light?' wallet-light-card':''}"
+    style="--wallet-issuer:${primary};--wallet-issuer-dark:${secondary}">
+    <div class="wallet-bank-top"><div class="wallet-bank-title"><span class="wallet-issuer">${esc(card.bank)}</span><small>${esc(card.name)}</small></div>${walletNetwork(card.network)}</div>
+    <div class="wallet-bank-middle"><span>${card.last4?'•••• '+esc(card.last4):'Credit card'}</span><span>${s.paid?'Paid':'Due '+esc(dueText)}</span></div>
+    <div class="wallet-bank-bottom"><div><small>Total due</small><strong>${money(s.currentDueSpent)}</strong></div></div>
+  </div>
+  <div class="wallet-detail-actions">
+    <button type="button" class="wallet-detail-primary" data-wallet-detail-action="add-expense">+ Add expense</button>
+    <button type="button" class="wallet-detail-secondary" data-wallet-detail-action="paid">${s.paid?'Payment details':'Mark paid'}</button>
+  </div>
+  <div class="wallet-detail-list-title"><h2>Expenses</h2><span>${entries.length} ${entries.length===1?'entry':'entries'}</span></div>
+  <div class="wallet-detail-expenses">${entries.length?entries.map(x=>`<div class="wallet-detail-expense-row">
+    <div><strong>${esc(x.title)}</strong><small>${esc(x.date)}</small></div>
+    <span>${money(x.amount)}</span>
+    <button type="button" data-wallet-detail-action="delete-expense" data-expense-id="${esc(x.id)}" aria-label="Delete ${esc(x.title)}">×</button>
+  </div>`).join(''):'<p class="wallet-detail-empty">No expenses yet. Add one to start tracking this card.</p>'}</div>`;
+}
+function openWalletDetail(id){
+  const card=state.cards.find(c=>c.id===id);
+  if(!card)return;
+  selectedWalletCardId=id;
+  if($('walletMainView'))$('walletMainView').hidden=true;
+  if($('walletDetailView'))$('walletDetailView').hidden=false;
+  renderWalletDetail();
+  try{window.scrollTo(0,0);}catch{}
+}
+function closeWalletDetail(){
+  selectedWalletCardId=null;
+  if($('walletDetailView'))$('walletDetailView').hidden=true;
+  if($('walletMainView'))$('walletMainView').hidden=false;
+  try{window.scrollTo(0,0);}catch{}
+}
+function renderWalletDetail(){
+  if(!selectedWalletCardId)return;
+  const card=state.cards.find(c=>c.id===selectedWalletCardId);
+  if(!card){closeWalletDetail();return;}
+  if($('walletDetailHeading'))$('walletDetailHeading').textContent=card.name||'Card details';
+  if($('walletDetailContent'))$('walletDetailContent').innerHTML=walletDetailMarkup(card);
+}
+function armWalletCardLongPress(){
+  $$('#walletCards .wallet-bank-card-compact').forEach(el=>{
+    if(el.dataset.longPressBound)return;
+    el.dataset.longPressBound='1';
+    let timer=null, originX=0,originY=0,triggered=false;
+    const clear=()=>{clearTimeout(timer);timer=null;};
+    el.addEventListener('pointerdown',e=>{
+      if(e.button!==0&&e.pointerType==='mouse')return;
+      triggered=false;walletIgnoreNextClick=false;
+      originX=e.clientX;originY=e.clientY;clear();
+      timer=setTimeout(()=>{
+        triggered=true;walletIgnoreNextClick=true;
+        if(navigator.vibrate)navigator.vibrate(30);
+        walletCardActions(state.cards.find(c=>c.id===el.dataset.cardId));
+      },520);
+    });
+    el.addEventListener('pointermove',e=>{if(Math.abs(e.clientX-originX)>12||Math.abs(e.clientY-originY)>12)clear();});
+    ['pointerup','pointercancel','pointerleave'].forEach(type=>el.addEventListener(type,clear));
+    el.addEventListener('contextmenu',e=>{e.preventDefault();clear();if(!triggered){walletIgnoreNextClick=true;walletCardActions(state.cards.find(c=>c.id===el.dataset.cardId));}});
+  });
 }
 function openWalletExpenseModal(card) {
   if (!card || !$('walletExpenseModal')) return;
@@ -2276,6 +2353,8 @@ function renderWalletCards() {
   if($('walletNextDue'))$('walletNextDue').textContent=upcoming?`Next: ${esc(upcoming.bank)} · ${fmtShort(upcoming.dueDate)}`:'No upcoming payments';
   if($('walletCards')) $('walletCards').innerHTML=sorted.length?sorted.map(walletCardMarkup).join(''):
     '<div class="wallet-empty"><strong>No credit cards yet</strong><span>Add a card to track its due amount and expenses.</span><button class="primary" type="button" id="walletEmptyAdd">Add your first card</button></div>';
+  armWalletCardLongPress();
+  renderWalletDetail();
 }
 
 function renderSettings() {
@@ -3467,13 +3546,24 @@ function bind() {
   on('walletDeleteCard','click',()=>{ const id=$('cardId')?.value; if(!id)return; if(confirm('Delete this credit card from Ledger?')){state.cards=state.cards.filter(c=>c.id!==id);save();closeCardModal();renderAll();toast('Card deleted');} });
   on('walletCards','click',e=>{
     if(e.target.closest('#walletEmptyAdd')){openCardModal(null);return;}
-    const button=e.target.closest('[data-wallet-action]');if(!button)return;
-    const c=state.cards.find(c=>c.id===button.dataset.id);if(!c)return;
-    if(button.dataset.walletAction==='edit')openCardModal(c);
-    if(button.dataset.walletAction==='paid')openPaidModal(c.id);
-    if(button.dataset.walletAction==='add-expense')openWalletExpenseModal(c);
-    if(button.dataset.walletAction==='delete-expense'){
-      const item=(c.walletExpenses||[]).find(x=>x.id===button.dataset.expenseId);
+    const cardEl=e.target.closest('.wallet-bank-card-compact');
+    if(!cardEl)return;
+    if(walletIgnoreNextClick || cardEl._lpFired){walletIgnoreNextClick=false;cardEl._lpFired=false;return;}
+    openWalletDetail(cardEl.dataset.cardId);
+  });
+  on('walletCards','keydown',e=>{
+    const el=e.target.closest('.wallet-bank-card-compact');
+    if(el&&(e.key==='Enter'||e.key===' ')) {e.preventDefault();openWalletDetail(el.dataset.cardId);}
+  });
+  on('walletBack','click',closeWalletDetail);
+  on('walletDetailMenu','click',()=>walletCardActions(state.cards.find(c=>c.id===selectedWalletCardId)));
+  on('walletDetailContent','click',e=>{
+    const el=e.target.closest('[data-wallet-detail-action]');if(!el)return;
+    const c=state.cards.find(card=>card.id===selectedWalletCardId);if(!c)return;
+    if(el.dataset.walletDetailAction==='add-expense')openWalletExpenseModal(c);
+    else if(el.dataset.walletDetailAction==='paid')openPaidModal(c.id);
+    else if(el.dataset.walletDetailAction==='delete-expense'){
+      const item=(c.walletExpenses||[]).find(x=>x.id===el.dataset.expenseId);
       if(item && confirm(`Delete ${item.title} from this card?`)){
         c.walletExpenses=c.walletExpenses.filter(x=>x.id!==item.id);
         c.lastPaid='';c.paidOn='';save();renderAll();toast('Expense deleted');

@@ -149,6 +149,7 @@
 
   <!-- CARDS PAGE: manual dues replace transaction logging. Old ledger records are retained in storage. -->
   <section class="page" id="page-expenses" hidden>
+    <div id="walletMainView">
     <header class="top cards-page-heading"><h1>Cards</h1><button type="button" class="cards-add-head" id="walletAddCard" aria-label="Add credit card">+ Add Card</button></header>
     <p class="cards-page-caption">Your cards and their upcoming payments, all in one place.</p>
     <section class="wallet-overview" aria-label="Total amount due">
@@ -157,7 +158,18 @@
     </section>
     <div class="wallet-toolbar"><h2>My cards</h2><span id="walletCount" class="fine"></span></div>
     <div id="walletCards" class="wallet-card-list" aria-live="polite"></div>
-    <p class="wallet-disclaimer">Add expenses directly to each card. The total due combines your starting balance and expenses added to that card. Previous transaction history remains stored separately.</p>
+    <p class="wallet-disclaimer">Tap a card to view and manage its expenses. Hold a card for options.</p>
+    </div>
+    <div id="walletDetailView" class="wallet-detail-view" hidden>
+      <header class="top wallet-detail-top">
+        <button type="button" id="walletBack" class="icon back-btn" aria-label="Back to cards">
+          <svg viewBox="0 0 24 24" class="ui-center-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <h1 id="walletDetailHeading">Card details</h1>
+        <button type="button" id="walletDetailMenu" class="wallet-detail-menu" aria-label="Card options">•••</button>
+      </header>
+      <div id="walletDetailContent"></div>
+    </div>
   </section>
 
   <!-- BILL SPLITTER PAGE -->
