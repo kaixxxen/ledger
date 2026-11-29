@@ -5400,3 +5400,33 @@ body .modal-backdrop,body .route-modal-overlay {
   min-height:26px!important;
   margin-bottom:10px!important;
 }
+
+
+/* Ledger v161 · flat calendar countdown for the next two itineraries.
+   Uses live JS digits, not an image. Colors inherit the current theme. */
+#page-home .home-upcoming-side { flex:none; max-width:none; align-items:flex-end; min-width:0; }
+#page-home .home-upcoming-calendar {
+  display:flex; flex-direction:column; align-items:center; gap:4px;
+  width:max-content; max-width:100%; padding:6px 8px 5px;
+  border:1px solid var(--line); border-radius:12px;
+  background:var(--bar); color:var(--text); line-height:1;
+  box-shadow:none; filter:none;
+}
+#page-home .countdown-tiles { display:flex; justify-content:center; gap:3px; }
+#page-home .countdown-tile {
+  display:flex; align-items:center; justify-content:center;
+  min-width:23px; height:29px; padding:0 4px;
+  background:var(--card); color:var(--text); border-radius:6px;
+  font-family:var(--font-ui); font-size:20px; font-weight:750;
+  font-variant-numeric:normal; letter-spacing:0; line-height:1;
+  box-shadow:none; border:0;
+}
+#page-home .countdown-caption {
+  display:block; font-family:var(--font-ui); font-size:9px; font-weight:750;
+  letter-spacing:0; line-height:1.15; white-space:nowrap; text-align:center;
+}
+@media(max-width:380px){
+  #page-home .home-upcoming-row{gap:8px;padding:10px;}
+  #page-home .home-upcoming-calendar{padding:5px 6px 4px;}
+  #page-home .countdown-tile{min-width:20px;height:26px;font-size:18px;padding:0 3px;}
+}

@@ -1,4 +1,4 @@
-const CACHE='ledger-v160-apple-pdf-export';
+const CACHE='ledger-v161-flat-calendar-countdown';
 const SHELL = [
   'index.html', 'styles.css', 'app.js', 'config.js', 'google-picker-config.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'

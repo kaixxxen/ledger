@@ -1,16 +1,5 @@
-Ledger v160 — Home heading parity, Apple font, installed-app PDF export
+# Ledger v161 — flat calendar itinerary countdown
 
-Use v159 as the baseline.
-Replace app.js, styles.css and sw.js in GitHub. No changes to index.html, Supabase or configs.
+Based on v160. Replaces the upcoming-itinerary countdown text with a live, flat calendar-style tile display. The countdown retains the same selected itineraries and tap navigation. Two-digit minimum; supports longer countdowns. No raster image or new asset required.
 
-Changes:
-- Upcoming Itineraries heading matches credit-card payments heading.
-- Apple operating systems use native system font; others retain Figtree.
-- Installed PWA or mobile PDF button creates a downloadable/shareable A4 PDF (local, no server needed).
-- Desktop browser keeps the existing detailed HTML print layout with margins.
-- Generated mobile PDF uses a simplified text/timeline layout, not a screenshot of the preview. Rare non-Latin characters may be substituted in the built-in PDF font.
-- Data remains private in browser; the PDF is generated client-side.
-
-On iOS PWA: tap PDF, then choose Save to Files via the system Share sheet.
-On Android PWA: tap PDF, then share/download (depending on browser).
-On desktop: tap PDF and choose Save as PDF from print dialog.
+Replace `app.js`, `styles.css`, `sw.js` on GitHub. Keep `index.html`, Supabase files and other assets. No SQL migration.

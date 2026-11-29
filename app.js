@@ -1015,9 +1015,11 @@ function renderUpcomingItineraryCountdowns(){
   const now=new Date(todayISO+'T00:00:00');
   panel.innerHTML='<div class="home-upcoming-title">Upcoming itineraries</div>'+routes.map(j=>{
     const days=Math.max(0,Math.round((new Date(j.startDate+'T00:00:00')-now)/86400000));
-    const label=days===0?'Today':days===1?'Tomorrow':`${days} days to go`;
+    const digits=String(days).padStart(2,'0');
+    const label=days===0?'TODAY':days===1?'DAY LEFT':'DAYS LEFT';
+    const tiles=digits.split('').map(d=>`<span class="countdown-tile" aria-hidden="true">${d}</span>`).join('');
     const formatted=new Date(j.startDate+'T12:00:00').toLocaleDateString(undefined,{day:'2-digit',month:'short',year:'numeric'});
-    return `<button type="button" class="home-upcoming-row" data-itinerary-id="${esc(j.id)}" aria-label="Open ${esc(j.title)} itinerary"><span class="home-upcoming-main"><span class="home-upcoming-kicker">${esc(j.emoji||'🧭')} Itinerary</span><strong class="home-upcoming-title-text">${esc(j.title)}</strong><span class="home-upcoming-meta">${esc(formatted)}${j.destination?' · '+esc(j.destination):''}</span></span><span class="home-upcoming-side"><strong class="home-upcoming-count">${esc(label)}</strong></span></button>`;
+    return `<button type="button" class="home-upcoming-row" data-itinerary-id="${esc(j.id)}" aria-label="Open ${esc(j.title)} itinerary"><span class="home-upcoming-main"><span class="home-upcoming-kicker">${esc(j.emoji||'🧭')} Itinerary</span><strong class="home-upcoming-title-text">${esc(j.title)}</strong><span class="home-upcoming-meta">${esc(formatted)}${j.destination?' · '+esc(j.destination):''}</span></span><span class="home-upcoming-side"><span class="home-upcoming-calendar" role="img" aria-label="${days} ${days===1?'day':'days'} left"><span class="countdown-tiles">${tiles}</span><span class="countdown-caption">${label}</span></span></span></button>`;
   }).join('');
   if(!panel.dataset.bound){panel.dataset.bound='1';panel.addEventListener('click',e=>{
     const row=e.target.closest('[data-itinerary-id]');if(!row)return;
