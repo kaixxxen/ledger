@@ -1,9 +1,9 @@
-Ledger v152 — Figtree typography
+Ledger v153 — Cards, statement cycles and Itinerary countdowns
 
-Based on v151. Replaces the app-wide typeface with Figtree on Apple, Android, Windows and other platforms. Maintains existing font sizes, weights, spacing, interface, and functionality. Uses Google Fonts with system fallback.
+Replace app.js, styles.css, sw.js in GitHub. Preserve index.html/config.js and credentials. No SQL changes.
 
-Replace in your GitHub repository:
-- styles.css
-- sw.js
+Card amounts now reflect purchases assigned to the most recently closed statement and next statement. Legacy manual balance is preserved.
 
-app.js is included unchanged for reference; do not need to replace. Keep the existing index.html, config.js, database and assets. Refresh/reopen after deployment for the new service worker cache.
+The two nearest upcoming non-archived itineraries are displayed on Home. Dates and holiday logic from v152 are retained. Modal dimensions are centered at 75dvh; compact-height devices use 82dvh.
+
+Check UI in Safari/Android/desktop after deployment; external font and cloud sync require live testing.

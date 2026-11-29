@@ -845,6 +845,7 @@ function renderAll() {
     el.textContent = view.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   });
 
+  const homeMonth=$('#page-home > .top .mnav')[0];if(homeMonth)homeMonth.hidden=true;
   if ($('homeGreeting')) {
     // Only a nickname sets the personal greeting; never substitute an email address.
     const nickname = String(state.nickname || '').trim();
@@ -864,6 +865,7 @@ function renderAll() {
   renderBillList();
   if (selectedGroupId) renderBillDetail();
   renderJourneys();
+  renderUpcomingItineraryCountdowns();
 }
 
 function getEffectiveExpenseYm(t) {
@@ -999,6 +1001,30 @@ function armCharts() {
 
 let barsDrawnW = 0, resizeTimer = null;
 
+function renderUpcomingItineraryCountdowns(){
+  const home=$('page-home');if(!home)return;
+  let panel=$('homeUpcomingItineraries');
+  if(!panel){panel=document.createElement('section');panel.id='homeUpcomingItineraries';panel.className='card home-upcoming-itineraries';
+    const after=home.querySelector('.stats');(after?.parentElement||home).insertBefore(panel,after?.nextSibling||null);}
+  const todayISO=today();
+  const routes=journeysAll().filter(j=>!j.archived&&isIsoDate(j.startDate)&&j.startDate>=todayISO)
+    .sort((a,b)=>a.startDate.localeCompare(b.startDate)).slice(0,2);
+  panel.hidden=!routes.length;
+  if(!routes.length)return;
+  const now=new Date(todayISO+'T00:00:00');
+  panel.innerHTML='<div class="home-upcoming-title">Upcoming itineraries</div>'+routes.map(j=>{
+    const days=Math.max(0,Math.round((new Date(j.startDate+'T00:00:00')-now)/86400000));
+    const label=days===0?'Today':days===1?'Tomorrow':`${days} days to go`;
+    const formatted=new Date(j.startDate+'T12:00:00').toLocaleDateString(undefined,{day:'2-digit',month:'short',year:'numeric'});
+    return `<div class="home-upcoming-row" data-itinerary-id="${esc(j.id)}"><span class="home-upcoming-emoji">${esc(j.emoji||'🧭')}</span><div class="home-upcoming-name"><strong>${esc(j.title)}</strong><small>${esc(formatted)}${j.destination?' · '+esc(j.destination):''}</small></div><span class="home-upcoming-count">${label}</span></div>`;
+  }).join('');
+  if(!panel.dataset.bound){panel.dataset.bound='1';panel.addEventListener('click',e=>{
+    const row=e.target.closest('[data-itinerary-id]');if(!row)return;
+    activeJourneyId=row.dataset.itineraryId;routeArchiveView=false;
+    if(currentPage!=='journeys'){location.hash='#journeys';route();}else renderJourneys();
+    const j=journeyById(activeJourneyId);if(j){loadJourneyExtras(j).then(()=>renderJourneys()).catch(()=>{});}
+  });}
+}
 function renderHome() {
   // v133: No new transaction logging. Home reflects manually entered credit-card dues.
   const credit=(state.cards||[]).filter(c=>c.type!=='debit').map(computeCardStatus);
@@ -1013,6 +1039,7 @@ function renderHome() {
   if($('bud'))$('bud').textContent=upcoming?fmtShort(upcoming.dueDate):'—';
   if($('prog'))$('prog').hidden=true;
   renderCardReminders();
+  renderUpcomingItineraryCountdowns();
   if($('homeEmpty'))$('homeEmpty').hidden=true;
   $$('.home-chart').forEach(el=>el.hidden=true);
   return;
@@ -1131,6 +1158,22 @@ function renderHome() {
 const fmtShort = d => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const fmtLong  = d => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
+// Each dated card transaction belongs to the first statement cutoff ON OR AFTER
+// its purchase date. Purchases after the monthly cutoff move to next month.
+function walletExpenseStatementDate(card, date){
+  if(!isIsoDate(date))return '';
+  const [y,m]=date.split('-').map(Number);
+  const current=statementForMonth(card.statementDay||1,y,m-1);
+  return date<=current?current:statementForMonth(card.statementDay||1,m===12?y+1:y,m===12?0:m);
+}
+function walletCycleAmounts(card, statementDate){
+  const entries=Array.isArray(card.walletExpenses)?card.walletExpenses:[];
+  const prior=entries.reduce((total,e)=>walletExpenseStatementDate(card,e.date)===statementDate?total+Math.max(0,Number(e.amount)||0):total,0);
+  const nextStart=new Date(statementDate+'T00:00:00');
+  const next=statementForMonth(card.statementDay||1,nextStart.getFullYear(),nextStart.getMonth()+1);
+  const future=entries.reduce((total,e)=>walletExpenseStatementDate(card,e.date)===next?total+Math.max(0,Number(e.amount)||0):total,0);
+  return {current:Math.round(prior*100)/100,next:Math.round(future*100)/100};
+}
 function computeCardStatus(c) {
   const now = new Date();
   const todayZero = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1154,13 +1197,12 @@ function computeCardStatus(c) {
   const manualDate = isIsoDate(effectiveDate) ? new Date(effectiveDate + 'T00:00:00') : dueDate;
   const daysToDue = Math.round((manualDate - todayZero) / 86400000);
   const manualDue = Math.max(0, Number(c.dueAmount) || 0);
-  const walletExtras = (Array.isArray(c.walletExpenses) ? c.walletExpenses : [])
-    .reduce((sum, expense) => sum + Math.max(0, Number(expense.amount) || 0), 0);
-  const totalWalletDue = Math.round((manualDue + walletExtras)*100)/100;
+  const cycle=walletCycleAmounts(c,currentStatementDate(c,now));
+  const totalWalletDue = Math.round((manualDue + cycle.current)*100)/100;
   const manualKey = isIsoDate(effectiveDate) ? effectiveDate : ymd(manualDate);
   const manualPaid = !!c.lastPaid && c.lastPaid === manualKey;
   return { ...c, statementDay:stmtDay, dueDaysAfter, dueDate:manualDate, cutoffDate, cutoffStr:manualKey,
-    paid:manualPaid, daysLeft:daysToDue, currentDueSpent:totalWalletDue, nextCycleSpent:0 };
+    paid:manualPaid, daysLeft:daysToDue, currentDueSpent:totalWalletDue, nextCycleSpent:cycle.next };
 
   const cardExpenses = state.tx.filter(t => t.type === 'expense' && t.method === 'card' && t.cardId === c.id);
   const at = t => new Date(t.date + 'T00:00');
@@ -2445,6 +2487,7 @@ function walletNetwork(network) {
   if(n==='mastercard') return '<span class="wallet-mastercard" aria-label="Mastercard"><i></i><i></i></span>';
   return `<span class="wallet-network-name">${esc(({visa:'VISA',jcb:'JCB',amex:'AMEX',other:'CARD'})[n]||'CARD')}</span>`;
 }
+let walletTransactionsExpanded = false;
 let selectedWalletCardId = null;
 let walletIgnoreNextClick = false;
 let walletCarouselScrollTimer = null;
@@ -2454,6 +2497,7 @@ function walletSetActiveCard(id, move=true){
   if(!id || !state.cards.some(c=>c.id===id))return;
   const changed=selectedWalletCardId!==id;
   selectedWalletCardId=id;
+  if(changed)walletTransactionsExpanded=false;
   const els=walletCarouselCards();
   els.forEach(el=>{
     const active=el.dataset.cardId===id;
@@ -2517,6 +2561,7 @@ function walletCardMarkup(c, index) {
       <div class="wv-bottom">
         <div class="wv-meta"><span class="wv-number">${c.last4?'•••• '+esc(c.last4):'Credit card'}</span>${walletNetwork(c.network)}</div>
         <div class="wv-amount-block"><small>Total due</small><strong>${money(s.currentDueSpent)}</strong></div>
+        ${s.nextCycleSpent>0?`<span class="wv-next-cycle">Next statement: ${money(s.nextCycleSpent)}</span>`:''}
         <span class="wallet-due-status${s.paid?' is-paid':''}">${s.paid?'Paid':'Due '+esc(dueText)}</span>
       </div>
     </article>`;
@@ -2544,6 +2589,7 @@ function walletDetailMarkup(card) {
   const s=computeCardStatus(card);
   const [tint,tintDark]=walletPalette(card);
   const entries=(card.walletExpenses||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const visibleEntries=walletTransactionsExpanded?entries:entries.slice(0,5);
   const niceDate=d=>isIsoDate(d)?fmtLong(new Date(d+'T00:00:00')):String(d||'');
   const icoPlus='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
   const icoCheck='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
@@ -2552,10 +2598,10 @@ function walletDetailMarkup(card) {
     <button type="button" class="wallet-detail-secondary" data-wallet-detail-action="paid"><span class="wd-ico">${icoCheck}</span><span class="wd-txt">${s.paid?'Payment details':'Mark paid'}</span></button>
   </div>
   <div class="wallet-detail-list-title"><h2>Recent activity</h2><span>${entries.length} ${entries.length===1?'entry':'entries'}</span></div>
-  <div class="wallet-detail-expenses" style="--tx-tint:${tint};--tx-tint-dark:${tintDark}">${entries.length?entries.map(x=>`<button type="button" class="wallet-detail-expense-row" data-wallet-detail-action="edit-expense" data-expense-id="${esc(x.id)}" aria-label="Edit ${esc(x.title)}">
+  <div class="wallet-detail-expenses" style="--tx-tint:${tint};--tx-tint-dark:${tintDark}">${entries.length?visibleEntries.map(x=>`<button type="button" class="wallet-detail-expense-row" data-wallet-detail-action="edit-expense" data-expense-id="${esc(x.id)}" aria-label="Edit ${esc(x.title)}">
     <div><strong>${esc(x.title)}</strong><small>${esc(niceDate(x.date))}</small></div>
     <span class="wallet-row-amount">${money(x.amount)}</span>
-  </button>`).join(''):'<p class="wallet-detail-empty">No transactions for this card yet.</p>'}</div>`;
+  </button>`).join(''):'<p class="wallet-detail-empty">No transactions for this card yet.</p>'}${entries.length>5?`<button type="button" class="wallet-transactions-more secondary" data-wallet-detail-action="toggle-expenses">${walletTransactionsExpanded?'Show less':`See all (${entries.length})`}</button>`:''}</div>`;
 }
 function openWalletDetail(id){
   walletSetActiveCard(id,true);
@@ -3928,6 +3974,7 @@ function bind() {
   on('walletDetailContent','click',e=>{
     const el=e.target.closest('[data-wallet-detail-action]');if(!el)return;
     const c=state.cards.find(card=>card.id===selectedWalletCardId);if(!c)return;
+    if(el.dataset.walletDetailAction==='toggle-expenses'){walletTransactionsExpanded=!walletTransactionsExpanded;renderWalletDetail();return;}
     if(el.dataset.walletDetailAction==='add-expense')openWalletExpenseModal(c);
     else if(el.dataset.walletDetailAction==='paid')openPaidModal(c.id);
     else if(el.dataset.walletDetailAction==='edit-expense'){
