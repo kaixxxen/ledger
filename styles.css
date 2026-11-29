@@ -5093,3 +5093,90 @@ main .page {
  width:min(440px,calc(100vw - 24px));max-width:calc(100vw - 24px);box-sizing:border-box;}
 .modal-card form,.route-modal-card form{min-width:0;max-width:100%;}
 @media(max-height:550px){.modal-backdrop>.modal-card,.route-modal-overlay .route-modal-card{height:82dvh!important;max-height:82dvh!important;}}
+
+
+/* Ledger v155 — geometry, restrained metal, fresh payment rows, flat navigation */
+/* Natural content height, with a maximum of three quarters of the viewport. */
+#app .modal-backdrop, #app .route-modal-overlay {
+  display:flex; align-items:center !important; justify-content:center !important;
+  overflow:hidden; padding:12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left));
+}
+#app .modal-backdrop > .modal-card,
+#app .route-modal-overlay .route-modal-card {
+  height:auto !important; min-height:0 !important;
+  max-height:75dvh !important; max-height:75vh !important;
+  max-height:75dvh !important; width:min(440px, 100%) !important;
+  overflow-y:auto !important; overflow-x:hidden !important;
+  overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+  box-sizing:border-box;
+}
+@media(max-height:550px){
+  #app .modal-backdrop > .modal-card,#app .route-modal-overlay .route-modal-card {
+    height:auto !important;max-height:75dvh !important;
+  }
+}
+/* A metal finish comes from graded reflections, not noise texture. */
+#walletCards .wallet-v-card {background-image:
+  linear-gradient(109deg,rgba(255,255,255,.21) 0%,rgba(255,255,255,.04) 18%,transparent 34%,rgba(255,255,255,.12) 48%,transparent 65%,rgba(0,0,0,.14) 90%),
+  linear-gradient(165deg,var(--wallet-issuer),var(--wallet-issuer-dark)) !important;
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.26), inset 0 -1px rgba(0,0,0,.3),0 14px 32px rgba(0,0,0,.18) !important;
+}
+#walletCards .wallet-v-card::after {content:none !important;display:none !important;background:none !important;}
+#walletCards .wallet-v-card .wv-pattern {opacity:.10 !important;}
+/* Home: replace the legacy payment-list surface instead of decorating its old rows. */
+#page-home #cardReminders{display:flex;flex-direction:column;gap:7px;}
+#page-home #cardReminders .card-reminder-item{
+  display:flex;position:relative;isolation:isolate;align-items:center;justify-content:space-between;
+  gap:12px;flex-wrap:nowrap;width:100%;margin:0;padding:13px 14px;
+  min-height:84px;cursor:pointer; text-align:left;
+  background:var(--card-2) !important; border:1px solid var(--line);
+  border-radius:var(--radius-lg);box-shadow:none; overflow:hidden;
+  transition:border-color .16s ease,background-color .16s ease;
+}
+#page-home #cardReminders .card-reminder-item::before,
+#page-home #cardReminders .card-reminder-item::after { content:none !important; display:none !important; }
+#page-home #cardReminders .card-reminder-item:hover,
+#page-home #cardReminders .card-reminder-item:active {background:var(--bar) !important;border-color:var(--line);}
+#page-home #cardReminders .card-reminder-main,
+#page-home #cardReminders .card-reminder-side{display:flex;flex-direction:column;gap:2px;min-width:0;}
+#page-home #cardReminders .card-reminder-main{flex:1;}
+#page-home #cardReminders .card-reminder-side{flex:none;align-items:flex-end;justify-content:center;max-width:45%;}
+.card-reminder-bank{font-size:var(--fs-xs);font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.card-reminder-name{font-size:var(--fs-md);font-weight:650;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.card-reminder-due{font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;}
+.card-reminder-amount{font-family:var(--font-ui);font-size:var(--fs-md);font-weight:700;letter-spacing:normal;white-space:nowrap;}
+#page-home #cardReminders .due-badge{font-size:var(--fs-xs);padding:2px 6px;letter-spacing:normal;text-transform:none;font-weight:550;white-space:nowrap;}
+/* If separators are present elsewhere, hover backgrounds stop short of the rule. */
+#app .srow, #app .card-item, #app li.tx, #app .fixed-item, #app .history-item,
+#app .settle-row, #app .home-upcoming-row{position:relative;isolation:isolate;}
+@media(hover:hover) and (pointer:fine){
+ #app .srow:hover::after, #app .card-item:hover::after,#app li.tx:hover::after,
+ #app .fixed-item:hover::after,#app .history-item:hover::after,#app .settle-row:hover::after,
+ #app .home-upcoming-row:hover::after {
+   content:'';display:block;position:absolute;inset:5px 5px 6px;z-index:-1;
+   border-radius:calc(var(--radius-md) - 3px);pointer-events:none;background:var(--bar);
+ }
+ #app .srow:hover,#app .card-item:hover,#app li.tx:hover,#app .fixed-item:hover,
+ #app .history-item:hover,#app .settle-row:hover,#app .home-upcoming-row:hover {background:transparent !important;}
+}
+/* Flat mobile dock: no frosted glass / highlights / elevated shadows. */
+@media(max-width:899px){
+  #app~.dock, #dock, :root[data-theme="dark"] #dock, :root[data-theme="light"] #dock{
+    background:var(--card) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
+    box-shadow:none !important;border:1px solid var(--line) !important;
+  }
+  #dock::before,#dock::after {content:none !important;display:none !important;}
+  #dock button, #dock button.on {box-shadow:none !important;text-shadow:none !important;}
+  #dock button.on {background:var(--bar) !important;color:var(--text) !important;}
+  #dock button.on svg{stroke:currentColor !important;}
+}
+/* Cards count is redundant with Home's count. */
+#page-expenses #walletCount {display:none !important;}
+
+/* Apply the natural-height limit to modals mounted directly on body too. */
+body .modal-backdrop > .modal-card,
+body .route-modal-overlay .route-modal-card,
+body [id].route-modal-overlay .route-modal-card {
+  height:auto !important;min-height:0 !important;max-height:75dvh !important;
+  overflow-y:auto !important;overflow-x:hidden !important;
+}

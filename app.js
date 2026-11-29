@@ -1228,30 +1228,27 @@ function renderCardReminders() {
   const el = $('cardReminders');
   if (!el) return;
   const creditCards = (state.cards || []).filter(c => c && c.type !== 'debit');
-  if (creditCards.length === 0) {
-    el.innerHTML = '<p class="muted">No credit cards added. Click <b>+ Manage Cards</b> to add bank cards with due date reminders.</p>';
+  if (!creditCards.length) {
+    el.innerHTML = '<p class="muted">No credit cards added yet.</p>';
     return;
   }
-
-  const cardStatusList = creditCards.map(computeCardStatus)
-    .sort((a, b) => (a.paid - b.paid) || (a.daysLeft - b.daysLeft));
-
-  el.innerHTML = limited('reminders', cardStatusList).map(c => {
+  const statuses = creditCards.map(computeCardStatus)
+    .sort((a,b)=>(a.paid-b.paid)||(a.daysLeft-b.daysLeft));
+  el.innerHTML = limited('reminders', statuses).map(c => {
     const badge = dueBadge(c);
-    const paidOnTxt = c.paid && isIsoDate(c.paidOn) ? ` · Paid ${fmtShort(new Date(c.paidOn + 'T00:00'))}` : '';
-    return `
-      <div class="card-reminder-item" data-id="${esc(c.id)}" role="button" tabindex="0" aria-label="${esc(c.bank)} ${esc(c.name)} payment details">
-        <div class="card-info">
-          <div class="card-title"><span class="bank-tag">${esc(c.bank)}</span><span>${esc(c.name)}</span></div>
-          <small class="card-dates">Due: <b>${fmtShort(c.dueDate)}</b> (Cutoff: ${fmtShort(c.cutoffDate)})${paidOnTxt}</small>
-        </div>
-        <div class="card-status">
-          <span class="due-badge ${badge.cls}">${badge.text}</span>
-          <div class="card-spent-current">Due: ${money(c.currentDueSpent)}</div>
-          ${c.nextCycleSpent > 0 ? `<div class="card-spent-next">Next Cycle: ${money(c.nextCycleSpent)}</div>` : ''}
-        </div>
-      </div>`;
-  }).join('') + moreBtn('reminders', cardStatusList.length);
+    const dueDate = c.dueDate instanceof Date && !isNaN(c.dueDate) ? fmtLong(c.dueDate) : 'Not set';
+    return `<button type="button" class="card-reminder-item" data-id="${esc(c.id)}" aria-label="View ${esc(c.bank)} ${esc(c.name)} payment">
+      <span class="card-reminder-main">
+        <span class="card-reminder-bank">${esc(c.bank)}</span>
+        <strong class="card-reminder-name">${esc(c.name)}</strong>
+        <span class="card-reminder-due">Due ${esc(dueDate)}</span>
+      </span>
+      <span class="card-reminder-side">
+        <strong class="card-reminder-amount">${money(c.currentDueSpent)}</strong>
+        <span class="due-badge ${badge.cls}">${esc(badge.text)}</span>
+      </span>
+    </button>`;
+  }).join('') + moreBtn('reminders', statuses.length);
 }
 
 /* ---------- Mark as paid modal ---------- */
@@ -2682,7 +2679,7 @@ function renderWalletCards() {
   const statuses=sorted.map(computeCardStatus);
   const openCards=statuses.filter(c=>!c.paid);
   const total=openCards.reduce((v,c)=>v+c.currentDueSpent,0);
-  if($('walletCount'))$('walletCount').textContent=`${all.length} ${all.length===1?'card':'cards'}`;
+  if($('walletCount')) { $('walletCount').textContent=''; $('walletCount').hidden=true; }
   const upcoming=openCards.filter(c=>isIsoDate(c.manualDueDate)).sort((a,b)=>a.daysLeft-b.daysLeft)[0];
   if($('walletCards'))$('walletCards').innerHTML=sorted.length?sorted.map(walletCardMarkup).join(''):
     '<div class="wallet-empty"><strong>No credit cards yet</strong><span>Add a card to track its due amount and expenses.</span><button class="primary" type="button" id="walletEmptyAdd">Add your first card</button></div>';
@@ -6050,6 +6047,29 @@ function initReceiptScanner() {
   });
 }
 initReceiptScanner();
+
+// v155: Keep internal route keys intact; only update the five visible dock icons.
+function installLedgerDockIcons() {
+  const dock=$('dock'); if(!dock) return;
+  const icons={
+    home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+    expenses:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 8h10M7 12h10M7 16h6"/>',
+    split:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+    journeys:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>',
+    settings:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="var(--card)"/><circle cx="15" cy="17" r="2" fill="var(--card)"/>'
+  };
+  const names={home:'Home',expenses:'Cards',split:'Bills',journeys:'Itinerary',settings:'Settings'};
+  if(!dock.querySelector('button[data-go="journeys"]')) {
+    const btn=document.createElement('button');btn.type='button';btn.dataset.go='journeys';
+    dock.insertBefore(btn,dock.querySelector('button[data-go="settings"]'));
+  }
+  dock.querySelectorAll('button[data-go]').forEach(btn=>{
+    const key=btn.dataset.go;if(!icons[key])return;
+    btn.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[key]}</svg><span>${names[key]}</span>`;
+    btn.setAttribute('aria-label',names[key]);btn.title=names[key];
+  });
+}
+installLedgerDockIcons();
 
 boot();
 })();
