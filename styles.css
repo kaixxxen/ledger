@@ -4997,3 +4997,27 @@ main .page {
 
 /* The Auto card-color swatch should be a clean color circle, not a letter icon. */
 #walletColorPicker [data-wallet-color="auto"]{font-size:0 !important;letter-spacing:0 !important}
+
+/* v150 — recurring statement day and consistent, inset hover treatments */
+.wallet-bank-cycle .row2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.wallet-bank-cycle select,.wallet-bank-cycle input{height:var(--ledger-control-height,42px);min-height:var(--ledger-control-height,42px);min-width:0;width:100%;max-width:100%;box-sizing:border-box;}
+.wallet-bank-cycle select{padding:9px 34px 9px 12px;}
+#app .modal-actions{display:flex;flex-direction:column;gap:8px;}
+#app .modal-actions>button{width:100%;flex:none;}
+/* Row interaction fills stay within the established inset, with the same
+   radius and padding as their parent. No square highlight behind round controls. */
+@media(hover:hover) and (pointer:fine){
+  #app .bill-card:hover,#app .journey-tile:hover,#app .bill-expense-card:hover{
+    background:var(--card-2);background-clip:padding-box;
+  }
+  #app .wallet-detail-expense-row:hover,
+  #app .card-reminder-item:hover,#app li.tx:hover,
+  #app .fixed-item:hover,#app .history-item:hover{
+    background:var(--card-2);border-radius:var(--radius-md);background-clip:padding-box;
+  }
+  #app button:hover{background-clip:padding-box;}
+  #app .modal-actions button:hover,#app .route-modal-card button:hover,
+  #app .wallet-detail-actions button:hover{border-radius:var(--radius-md);background-clip:padding-box;}
+}
+#app .wallet-detail-expense-row{padding-inline:10px;margin-inline:-6px;width:calc(100% + 12px);border-radius:var(--radius-md);}
+#app .wallet-detail-expense-row:last-child{border-bottom:0;}

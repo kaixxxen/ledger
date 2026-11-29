@@ -507,36 +507,71 @@ function creditCardDueDate(statementDate, daysAfter, philippine=true){
   }
   return dt.toISOString().slice(0,10);
 }
-function walletComputedDue(c){
-  if(isIsoDate(c?.statementDate))return creditCardDueDate(c.statementDate,c.dueDaysAfter||21,state.cur==='₱');
-  return c?.manualDueDate||''; // preserve historical cards until edited
+// A bank statement is a recurring DAY OF MONTH, not a fixed calendar date.
+// The 29th–31st use the last day of shorter months (including February).
+function statementForMonth(day, year, monthIndex){
+  const valid=Math.max(1,Math.min(31,Math.trunc(Number(day)||1)));
+  const last=new Date(Date.UTC(year,monthIndex+1,0)).getUTCDate();
+  return new Date(Date.UTC(year,monthIndex,Math.min(valid,last))).toISOString().slice(0,10);
+}
+function currentStatementDate(card, reference=new Date()){
+  const todayStr=reference.getFullYear()+'-'+pad(reference.getMonth()+1)+'-'+pad(reference.getDate());
+  const day=Math.max(1,Math.min(31,Number(card?.statementDay)||Number(String(card?.statementDate||'').slice(8,10))||1));
+  let year=reference.getFullYear(),month=reference.getMonth();
+  let statement=statementForMonth(day,year,month);
+  if(statement>todayStr){month--;if(month<0){year--;month=11;}statement=statementForMonth(day,year,month);}
+  return statement;
+}
+function walletComputedDue(c,reference=new Date()){
+  if(!c)return '';
+  if(Number(c.statementDay)>=1 && Number(c.statementDay)<=31 || isIsoDate(c.statementDate))
+    return creditCardDueDate(currentStatementDate(c,reference),c.dueDaysAfter||21,state.cur==='₱');
+  return c.manualDueDate||'';
 }
 function ensureCardCycleFields(){
-  const form=$('cardForm'); if(!form)return;
-  // Older GitHub index.html versions used different credit-card fields. Reuse the
-  // existing form without requiring the user to overwrite their index.html.
+  const form=$('cardForm');if(!form)return;
   for(const id of ['cardDueAmount','cardManualDueDate']){
-    const input=$(id); if(!input)continue;
+    const input=$(id);if(!input)continue;
     const wrap=input.closest('.row2')||input.closest('label')||input.parentElement;
-    if(wrap && wrap!==form)wrap.hidden=true;
+    if(wrap&&wrap!==form)wrap.hidden=true;
     input.required=false;
   }
   if($('cardCycleWrap'))$('cardCycleWrap').hidden=true;
   for(const id of ['cardStmtDay','cardDueDays'])if($(id))$(id).required=false;
   if($('walletBankCycleV149'))return;
-  const wrap=document.createElement('div');
-  wrap.id='walletBankCycleV149';wrap.className='wallet-bank-cycle';
-  wrap.innerHTML=`<div class="row2"><div><label class="lbl" for="walletStatementDate">Statement date</label><input type="date" id="walletStatementDate" required></div><div><label class="lbl" for="walletDueDaysAfter">Days after statement</label><input type="number" id="walletDueDaysAfter" min="1" max="90" inputmode="numeric" value="21" required></div></div><div class="wallet-computed-due"><span>Calculated due date</span><strong id="walletDuePreview">—</strong></div><p id="walletCalendarNote" class="fine">For PHP, national Philippine non-working holidays and weekends are skipped. Includes proclaimed 2026–2027 holidays; local, Eid and newly announced holidays require updates. Confirm bank policy.</p>`;
-  const actions=form.querySelector('.modal-actions');
-  if(actions)form.insertBefore(wrap,actions); else form.appendChild(wrap);
+  const wrap=document.createElement('div');wrap.id='walletBankCycleV149';wrap.className='wallet-bank-cycle';
+  wrap.innerHTML=`<div class="row2"><div><label class="lbl" for="walletStatementDay">Statement day</label><select id="walletStatementDay" required>${Array.from({length:31},(_,i)=>`<option value="${i+1}">${i+1}${i+1===1?'st':i+1===2?'nd':i+1===3?'rd':'th'}</option>`).join('')}</select></div><div><label class="lbl" for="walletDueDaysAfter">Days after statement</label><input type="number" id="walletDueDaysAfter" min="1" max="90" inputmode="numeric" value="21" required></div></div><div class="wallet-computed-due"><span>Calculated due date</span><strong id="walletDuePreview">—</strong></div><p id="walletCalendarNote" class="fine">The statement repeats every month. For PHP, due dates on weekends or proclaimed Philippine national non-working holidays move to the next working day. Local and later-announced holidays may need updates; confirm your bank’s policy.</p>`;
+  const actions=form.querySelector('.modal-actions');if(actions)form.insertBefore(wrap,actions);else form.appendChild(wrap);
   const refresh=()=>{
-    const date=$('walletStatementDate')?.value,days=Number($('walletDueDaysAfter')?.value);
-    const due=days>=1&&days<=90?creditCardDueDate(date,days,state.cur==='₱'):'';
+    const day=Number($('walletStatementDay')?.value),days=Number($('walletDueDaysAfter')?.value);
+    const due=day>=1&&day<=31&&days>=1&&days<=90?creditCardDueDate(currentStatementDate({statementDay:day}),days,state.cur==='₱'):'';
     if($('walletDuePreview'))$('walletDuePreview').textContent=due?new Date(due+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'—';
     if($('walletCalendarNote'))$('walletCalendarNote').hidden=state.cur!=='₱';
   };
   wrap.addEventListener('input',refresh);wrap.addEventListener('change',refresh);
 }
+
+// Keep destructive actions immediately before Cancel, consistently across existing
+// modal forms, including dynamically inserted buttons such as wallet expenses.
+function normalizeModalActionOrder(root=document){
+  root.querySelectorAll('.modal-actions,.route-modal-actions,.btnrow.modal-actions').forEach(group=>{
+    const buttons=[...group.children].filter(el=>el.matches?.('button'));
+    const cancel=buttons.filter(b=>/^(cancel|close)$/i.test(b.textContent.trim())||/cancel$/i.test(b.id||''));
+    const destructive=buttons.filter(b=>b.classList.contains('danger')||b.classList.contains('danger-btn')||/^(delete|remove|leave|undo|erase)\b/i.test(b.textContent.trim()));
+    const desired=[...buttons.filter(b=>!destructive.includes(b)&&!cancel.includes(b)),...destructive.filter(b=>!cancel.includes(b)),...cancel];
+    if(desired.some((b,i)=>buttons[i]!==b))desired.forEach(b=>group.appendChild(b));
+  });
+}
+function watchModalActionOrder(){
+  normalizeModalActionOrder();
+  document.querySelectorAll('.modal-backdrop,.route-modal-overlay').forEach(modal=>{
+    new MutationObserver(records=>{
+      if(records.some(r=>r.type==='childList'||r.attributeName==='hidden'))normalizeModalActionOrder(modal);
+    }).observe(modal,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+  });
+}
+
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watchModalActionOrder,{once:true});else watchModalActionOrder();
 
 const cardModalType = () => (($$('#cardTypeSeg button.on')[0] || {}).dataset || {}).v || 'credit';
 function syncCardModalType() {
@@ -558,9 +593,10 @@ function openCardModal(cardToEdit) {
   field('cardDueAmount',cardToEdit?.dueAmount ?? '');
   field('cardManualDueDate',cardToEdit?.manualDueDate || '');
   field('cardStmtDay',cardToEdit?.statementDay || 15); field('cardDueDays',cardToEdit?.dueDaysAfter || 21);
-  const statement=cardToEdit?.statementDate || (isIsoDate(cardToEdit?.manualDueDate) ? (()=>{const d=new Date(cardToEdit.manualDueDate+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-(cardToEdit.dueDaysAfter||21));return d.toISOString().slice(0,10);})() : today());
-  field('walletStatementDate',statement);field('walletDueDaysAfter',cardToEdit?.dueDaysAfter||21);
-  $('walletStatementDate')?.dispatchEvent(new Event('input',{bubbles:true}));
+  const statementDay=Number(cardToEdit?.statementDay)||Number(String(cardToEdit?.statementDate||'').slice(8,10))||15;
+  field('walletStatementDay',Math.max(1,Math.min(31,statementDay)));
+  field('walletDueDaysAfter',cardToEdit?.dueDaysAfter||21);
+  $('walletStatementDay')?.dispatchEvent(new Event('change',{bubbles:true}));
   if ($('walletDeleteCard')) $('walletDeleteCard').hidden=!cardToEdit;
   syncCardModalType(); $('cardModal').hidden=false;
   $('cardBank')?.focus();
@@ -2583,6 +2619,7 @@ function openWalletExpenseModal(card,expense=null) {
   $('walletExpenseAmount').value=expense?.amount??'';
   $('walletExpenseDate').value = expense?.date||today();
   ensureWalletEditActions();
+  normalizeModalActionOrder($('walletExpenseModal'));
   if($('walletExpenseSaveButton'))$('walletExpenseSaveButton').textContent=expense?'Save changes':'Add expense';
   if($('walletExpenseDeleteButton'))$('walletExpenseDeleteButton').hidden=!expense;
   $('walletExpenseCardLabel').textContent = `${card.bank} · ${card.name}${card.last4 ? ' ·•••• ' + card.last4 : ''}`;
@@ -3848,17 +3885,17 @@ function bind() {
     const network=$('cardNetwork')?.value||'visa';
     const walletColor=$('cardColor')?.value||'auto';
     const last4=($('cardLast4')?.value||'').trim();
-    const statementDate=$('walletStatementDate')?.value||'';
+    const statementDay=Number($('walletStatementDay')?.value);
     const dueDaysAfter=Number($('walletDueDaysAfter')?.value);
-    const manualDueDate=creditCardDueDate(statementDate,dueDaysAfter,state.cur==='₱');
-    if(!bank||!name||!isIsoDate(statementDate)||!Number.isInteger(dueDaysAfter)||dueDaysAfter<1||dueDaysAfter>90||!manualDueDate) {toast('Enter a bank, card name, statement date and bank due-date days.');return;}
-    if(last4&&!/^\d{4}$/.test(last4)) {toast('The card number must be exactly four digits, or blank.');return;}
+    if(!bank||!name||!Number.isInteger(statementDay)||statementDay<1||statementDay>31||!Number.isInteger(dueDaysAfter)||dueDaysAfter<1||dueDaysAfter>90){toast('Enter a bank, card name, statement day (1–31) and days after statement.');return;}
+    if(last4&&!/^\d{4}$/.test(last4)){toast('The card number must be exactly four digits, or blank.');return;}
     const id=$('cardId')?.value||'';
     const existing=state.cards.find(c=>c.id===id);
-    // Changing due date or amount starts a new statement and resets its paid mark.
-    const resetPaid=existing&&(existing.statementDate!==statementDate||existing.dueDaysAfter!==dueDaysAfter);
-    saveCard({id,type:'credit',bank,name,network,last4,dueAmount:existing?.dueAmount||0,manualDueDate,walletColor,statementDate,
-      statementDay:Number(statementDate.slice(8,10)),dueDaysAfter,
+    const manualDueDate=creditCardDueDate(currentStatementDate({statementDay}),dueDaysAfter,state.cur==='₱');
+    const priorDay=Number(existing?.statementDay)||Number(String(existing?.statementDate||'').slice(8,10));
+    const resetPaid=!!existing&&(priorDay!==statementDay||Number(existing.dueDaysAfter)!==dueDaysAfter);
+    saveCard({id,type:'credit',bank,name,network,last4,dueAmount:existing?.dueAmount||0,manualDueDate,walletColor,
+      statementDate:'',statementDay,dueDaysAfter,
       lastPaid:resetPaid?'':(existing?.lastPaid||''),paidOn:resetPaid?'':(existing?.paidOn||'')});
     closeCardModal();toast('Credit card saved');
   });

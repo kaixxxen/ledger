@@ -1,10 +1,12 @@
-# Ledger v149 — editable card transactions + PH credit-card due dates + smooth carousel
+Ledger v150 — Recurring statements and modal consistency (based on v149)
 
-Based on v148. Upload `app.js`, `styles.css`, `sw.js`; keep existing `index.html`, `config.js`, and assets. No new Supabase SQL.
+GitHub: Replace app.js, styles.css and sw.js. Keep your current index.html and config.js.
 
-- Tap a transaction in Cards to edit it; reuse the existing expense sheet and delete there. Colored initials removed from the list.
-- Credit card editor uses statement date and bank calendar-day interval. The read-only due date is rolled to the next working day for PHP when landing on a Saturday, Sunday or known PH national non-working holiday. The previously saved due amount is preserved for EXISTING cards, to avoid silently discarding historical balances; new cards start at 0 and activity adds to balances.
-- Official holiday baselines: 2026 Proclamations 1006, 1189, 1264; 2027 Proclamation 1427. Newly proclaimed, local, movable Eid, and years after 2027 are not automatically loaded. For those dates verify the actual bank deadline.
-- Smooth per-frame carousel interpolation instead of binary scale transitions.
-- The original HTML is unchanged: newly required form inputs are inserted by app.js at runtime, making this compatible with the existing uploaded v148 package that contained no index.html.
-- After updating GitHub, hard refresh the installed app to bust cache.
+- Credit-card statement field now selects the recurring day of each month (1–31).
+- Short months clamp the statement day to that month's last calendar day.
+- Current statement cycle is recalculated from the calendar; due dates retain the days-after-statement rule and Philippine holidays/weekend adjustment for PHP.
+- Legacy v149 statement dates are migrated via their day-of-month without deleting balances or transactions.
+- Across existing modal button groups, Delete/Leave/Undo appear before Cancel; Cancel is last, including dynamically created wallet edit buttons.
+- Hover backgrounds use the existing rounded radii and inset spacing.
+
+Notes: Philippine holiday list requires maintenance for future proclamations; confirm issuer policy for bank due-date treatment. No Supabase SQL changes.
