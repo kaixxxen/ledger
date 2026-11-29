@@ -3645,7 +3645,6 @@ function bind() {
       lastPaid:resetPaid?'':(existing?.lastPaid||''),paidOn:resetPaid?'':(existing?.paidOn||'')});
     closeCardModal();toast('Credit card saved');
   });
-  on('walletAddCard','click',()=>openCardModal(null));
   on('walletDeleteCard','click',()=>{ const id=$('cardId')?.value; if(!id)return; if(confirm('Delete this credit card from Ledger?')){state.cards=state.cards.filter(c=>c.id!==id);save();closeCardModal();renderAll();toast('Card deleted');} });
   on('walletCards','click',e=>{
     if(e.target.closest('#walletEmptyAdd')){openCardModal(null);return;}
