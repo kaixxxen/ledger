@@ -5192,3 +5192,39 @@ body [id].route-modal-overlay .route-modal-card {
  #page-home > .top .mnav button.icon{width:28px;height:30px;flex-basis:28px;}
  #page-home #homeGreeting{font-size:calc(24px * var(--fs-scale))!important;}
 }
+
+
+/* Ledger v157 — Home payment/itinerary design parity, normal Figtree numbers */
+#page-home .home-upcoming-itineraries{padding:var(--pad) !important;margin-bottom:var(--gap);min-width:0;}
+#page-home .home-upcoming-title{font-size:var(--fs-md);font-weight:700;line-height:1.3;letter-spacing:normal;margin:0 0 10px;}
+#page-home .home-upcoming-itineraries{display:flex;flex-direction:column;gap:7px;}
+#page-home .home-upcoming-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:nowrap;
+  width:100%;min-height:84px;margin:0;padding:13px 14px;
+  background:var(--card-2) !important;border:1px solid var(--line);
+  border-radius:var(--radius-lg);box-shadow:none;text-align:left;
+  isolation:isolate;cursor:pointer;overflow:hidden;
+}
+#page-home .home-upcoming-row+.home-upcoming-row{border-top:1px solid var(--line);}
+#page-home .home-upcoming-row::before,#page-home .home-upcoming-row::after{content:none !important;display:none !important;}
+#page-home .home-upcoming-row:hover,#page-home .home-upcoming-row:active{
+  background:var(--bar) !important;border-color:var(--line);
+}
+#page-home .home-upcoming-main,#page-home .home-upcoming-side{display:flex;flex-direction:column;gap:2px;min-width:0;}
+#page-home .home-upcoming-main{flex:1;}
+#page-home .home-upcoming-side{flex:none;align-items:flex-end;max-width:43%;}
+#page-home .home-upcoming-kicker{font-size:var(--fs-xs);font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#page-home .home-upcoming-title-text{font-size:var(--fs-md);font-weight:650;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#page-home .home-upcoming-meta{font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#page-home .home-upcoming-count{background:none;border:0;border-radius:0;padding:0;font-size:var(--fs-md);font-weight:700;color:var(--text);white-space:nowrap;letter-spacing:normal;}
+/* Typography: figures use the same proportional Figtree as labels, not a mono/tabular variant. */
+:root,:root[data-apple-font="true"]{--font-num:var(--font-ui);}
+#app .num,#app .big,#app .stat b,#app .mini b,#app .wallet-v-card .wv-number,
+#app .wallet-v-card .wv-amount-block strong,#app .wallet-bank-bottom strong,
+#app .wallet-overview>strong,#app .wallet-detail-expense-row .wallet-row-amount,
+#app .card-reminder-amount,#app .home-upcoming-count,#app .home-upcoming-meta,
+#app .exp-amount,#app .bill-activity-row .activity-amount,#app .settlement-amount strong,
+#app .hero-split b,#app input[type="number"]{
+ font-family:var(--font-ui) !important;font-variant-numeric:normal !important;
+ font-feature-settings:normal !important;letter-spacing:normal !important;
+}

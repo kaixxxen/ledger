@@ -375,7 +375,7 @@ function normalize(raw) {
     routeSort: ['manual','az','za','date','newest'].includes(prefs.routeSort) ? prefs.routeSort : 'manual',
     theme: ['system','light','dark'].includes(prefs.theme) ? prefs.theme : 'dark',
     accent: ['graphite','lavender','sage','rose','peach','mist'].includes(prefs.accent) ? prefs.accent : 'graphite',
-    fontScale: ['1','1.1','1.2','1.35'].includes(prefs.fontScale) ? prefs.fontScale : '1'
+    fontScale: ['1','1.1','1.2','1.35'].includes(prefs.fontScale) ? prefs.fontScale : '1.2'
   } : null;
   s.budget = Number(s.budget) > 0 ? Number(s.budget) : 0;
   s.cur = String(s.cur || '₱').slice(0, 4);
@@ -1017,7 +1017,7 @@ function renderUpcomingItineraryCountdowns(){
     const days=Math.max(0,Math.round((new Date(j.startDate+'T00:00:00')-now)/86400000));
     const label=days===0?'Today':days===1?'Tomorrow':`${days} days to go`;
     const formatted=new Date(j.startDate+'T12:00:00').toLocaleDateString(undefined,{day:'2-digit',month:'short',year:'numeric'});
-    return `<div class="home-upcoming-row" data-itinerary-id="${esc(j.id)}"><span class="home-upcoming-emoji">${esc(j.emoji||'🧭')}</span><div class="home-upcoming-name"><strong>${esc(j.title)}</strong><small>${esc(formatted)}${j.destination?' · '+esc(j.destination):''}</small></div><span class="home-upcoming-count">${label}</span></div>`;
+    return `<button type="button" class="home-upcoming-row" data-itinerary-id="${esc(j.id)}" aria-label="Open ${esc(j.title)} itinerary"><span class="home-upcoming-main"><span class="home-upcoming-kicker">${esc(j.emoji||'🧭')} Itinerary</span><strong class="home-upcoming-title-text">${esc(j.title)}</strong><span class="home-upcoming-meta">${esc(formatted)}${j.destination?' · '+esc(j.destination):''}</span></span><span class="home-upcoming-side"><strong class="home-upcoming-count">${esc(label)}</strong></span></button>`;
   }).join('');
   if(!panel.dataset.bound){panel.dataset.bound='1';panel.addEventListener('click',e=>{
     const row=e.target.closest('[data-itinerary-id]');if(!row)return;
@@ -2784,9 +2784,9 @@ const ACCENTS = ['graphite','lavender','sage','rose','peach','mist'];
 function getAccent(){const v=lsGet('ledger.accent');return ACCENTS.includes(v)?v:'graphite';}
 function applyAccent(value){const v=ACCENTS.includes(value)?value:'graphite';document.documentElement.setAttribute('data-accent',v);$$('#accentPicker button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.accentChoice===v)));}
 const FONT_SCALES = ['1', '1.1', '1.2', '1.35'];   // 1 = the original (smallest) sizes
-function getFontScale() { const v = lsGet('ledger.fontScale'); return FONT_SCALES.includes(v) ? v : '1'; }
+function getFontScale() { const v = lsGet('ledger.fontScale'); return FONT_SCALES.includes(v) ? v : '1.2'; }
 function applyFontScale(v) {
-  if (!FONT_SCALES.includes(v)) v = '1';
+  if (!FONT_SCALES.includes(v)) v = '1.2';
   document.documentElement.style.setProperty('--fs-scale', v);
   $$('#fontSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
 }
@@ -2906,7 +2906,7 @@ function migratePersonalPrefs() {
     routeSort:lsGet('ledger.route.sort.'+account)||'manual',
     theme:lsGet('ledger.theme')||'dark',
     accent:lsGet('ledger.accent')||'graphite',
-    fontScale:lsGet('ledger.fontScale')||'1'
+    fontScale:lsGet('ledger.fontScale')||'1.2'
   };
   state.uiPrefs=normalize({uiPrefs:pref}).uiPrefs;
   save();
@@ -6090,8 +6090,8 @@ function installLedgerDockIcons() {
   const dock=$('dock'); if(!dock) return;
   const icons={
     home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
-    expenses:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 8h10M7 12h10M7 16h6"/>',
-    split:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+    expenses:'<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h5"/>',
+    split:'<path d="M4 3h16v18l-4-2-4 2-4-2-4 2V3z"/><path d="M8 8h8M8 12h6"/>',
     journeys:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>',
     settings:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="var(--card)"/><circle cx="15" cy="17" r="2" fill="var(--card)"/>'
   };
