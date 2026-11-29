@@ -1,15 +1,11 @@
-Ledger v145 — Tall portrait cards (baseline v144)
+Ledger v146 — Cards: smoother swiping, grain, patterns, button redesign (baseline v144)
 
 CHANGED
-- styles.css: new v145 block at the end. Portrait cards with a peeking next card, engraved ripple lines,
-  grain, card name in the app font, soft rounded Transactions sheet with a pill action bar and tinted activity icons.
-- app.js: card markup and Recent activity rows only (walletCardMarkup, walletDetailMarkup, one is-single flag).
-- index.html: unchanged font setup (iOS system font on Apple devices, Inter elsewhere). No extra fonts.
-- sw.js: cache version bumped to v145.
+- styles.css: v146 block at the end (replaces the earlier v145 draft).
+- app.js: card + Recent activity markup only (walletCardMarkup, walletDetailMarkup).
+- sw.js: cache version bumped to v146.
 
 UNCHANGED
-- Authentication, Supabase sync, wallet data, pin/reorder/hold menu, Add Expense, Mark paid.
+- index.html, config.js, google-picker-config.js, authentication, sync, wallet data, pin/reorder/hold menu.
 
-UPLOAD TO GITHUB: styles.css, app.js, index.html, sw.js (replace the existing ones).
-Do NOT replace config.js or google-picker-config.js.
-After upload, hard-refresh Ledger (or close and reopen the iPhone app) so the new cache loads.
+UPLOAD TO GITHUB: styles.css, app.js, sw.js. Then hard-refresh Ledger.

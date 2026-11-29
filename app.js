@@ -2345,9 +2345,11 @@ function walletCardMarkup(c, index) {
   const dueText=isIsoDate(c.manualDueDate) ? fmtLong(new Date(c.manualDueDate+'T00:00:00')) : 'Date not set';
   const contactless='<svg class="wv-contactless" viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M8 8c6 4 6 8 0 12M14 5c8 5 8 13 0 18M20 2c9 7 9 17 0 24"/></svg>';
   // v145: tall portrait card. Class names used by the carousel/long-press code are unchanged.
-  return `<article class="wallet-bank-card wallet-bank-card-compact wallet-v-card"
+  let ph=0;const pseed=String(c.id||c.bank||'');for(let i=0;i<pseed.length;i++)ph=(ph*31+pseed.charCodeAt(i))|0;
+  return `<article class="wallet-bank-card wallet-bank-card-compact wallet-v-card" data-pattern="${(ph>>>0)%3}"
      style="--wallet-issuer:${primary};--wallet-issuer-dark:${secondary};--wallet-depth:${index + 1}" data-card-id="${esc(c.id)}"
      role="button" tabindex="0" aria-label="Open ${esc(c.bank)} ${esc(c.name)} card expenses">
+      <span class="wv-pattern" aria-hidden="true"></span><span class="wv-dim" aria-hidden="true"></span>
       <div class="wv-top"><span class="wallet-chip" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div class="wallet-card-brand-right">${c.pinned?'<span class="wallet-pinned-indicator" aria-label="Pinned card" title="Pinned">★</span>':''}${contactless}</div></div>
       <div class="wv-mid"><span class="wallet-issuer">${esc(c.bank)}</span><em class="wv-product">${esc(c.name)}</em></div>
       <div class="wv-bottom">
@@ -2382,9 +2384,11 @@ function walletDetailMarkup(card) {
   const entries=(card.walletExpenses||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const niceDate=d=>isIsoDate(d)?fmtLong(new Date(d+'T00:00:00')):String(d||'');
   const initial=t=>{const ch=String(t||'').trim().charAt(0);return ch?ch.toUpperCase():'•';};
-  return `<div class="wallet-detail-actions">
-    <button type="button" class="wallet-detail-primary" data-wallet-detail-action="add-expense">+ Add expense</button>
-    <button type="button" class="wallet-detail-secondary" data-wallet-detail-action="paid">${s.paid?'Payment details':'Mark paid'}</button>
+  const icoPlus='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  const icoCheck='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+  return `<div class="wallet-detail-actions" style="--tx-tint:${tint};--tx-tint-dark:${tintDark}">
+    <button type="button" class="wallet-detail-primary" data-wallet-detail-action="add-expense"><span class="wd-ico">${icoPlus}</span><span class="wd-txt">Add expense</span></button>
+    <button type="button" class="wallet-detail-secondary" data-wallet-detail-action="paid"><span class="wd-ico">${icoCheck}</span><span class="wd-txt">${s.paid?'Payment details':'Mark paid'}</span></button>
   </div>
   <div class="wallet-detail-list-title"><h2>Recent activity</h2><span>${entries.length} ${entries.length===1?'entry':'entries'}</span></div>
   <div class="wallet-detail-expenses" style="--tx-tint:${tint};--tx-tint-dark:${tintDark}">${entries.length?entries.map(x=>`<div class="wallet-detail-expense-row">

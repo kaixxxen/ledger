@@ -1,4 +1,4 @@
-const CACHE='ledger-v145-vertical-cards';
+const CACHE='ledger-v146-vertical-cards';
 const SHELL = [
   'index.html', 'styles.css', 'app.js', 'config.js', 'google-picker-config.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'

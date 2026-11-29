@@ -4530,23 +4530,24 @@ body.ledger-drive-picker-open #routeTicketOverlay{
 .wallet-color-choice:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 @media(max-width:380px){.wallet-color-picker{gap:7px}.wallet-color-choice{min-height:28px}}
 
-
 /* =========================================================================
-   Ledger v145 — Tall portrait cards, refined Cards page.
-   Scoped to the Cards page. Mobile carousel, selection, pin/reorder/hold menu,
-   Add Expense and all data code keep working unchanged.
+   Ledger v146 — Tall portrait cards, refined Cards page.
+   Scoped to the Cards page. Uses the app's own font (iOS system / Inter).
+   Built for smooth swiping: only transform + opacity animate, no filters,
+   no blend modes, no backdrop blur; every card sits on its own GPU layer.
    ========================================================================= */
-:root{--font-serif:var(--font-ui);}
 
-/* ---- carousel: portrait cards, next card peeks in from the right ---- */
+/* ---- carousel: active card is centered, neighbours peek on both sides ---- */
 #walletCards.wallet-card-carousel{
-  --cw:min(74%,292px);--cgap:14px;
+  --cw:min(70%,290px);--cgap:14px;
   gap:var(--cgap);align-items:flex-start;
-  padding:14px 2px 38px;margin:0 0 -16px;
+  padding:14px 0 60px;margin:0 0 -38px;
+  scroll-behavior:auto;                       /* JS requests smooth scrolls itself */
+  scroll-snap-type:x mandatory;
+  overscroll-behavior-x:contain;
 }
-#walletCards.wallet-card-carousel::after{content:"";flex:0 0 max(0px,calc(100% - var(--cw) - var(--cgap)));min-height:1px}
-#walletCards.wallet-card-carousel.is-single::after{display:none}
-#walletCards.wallet-card-carousel.is-single>.wallet-v-card{margin-inline:auto !important}
+#walletCards.wallet-card-carousel::before,
+#walletCards.wallet-card-carousel::after{content:"";flex:0 0 max(0px,calc((100% - var(--cw)) / 2 - var(--cgap)));min-height:1px}
 
 /* ---- the card ---- */
 #walletCards.wallet-card-carousel>.wallet-bank-card-compact.wallet-v-card{
@@ -4556,40 +4557,47 @@ body.ledger-drive-picker-open #routeTicketOverlay{
   display:flex;flex-direction:column;justify-content:space-between;
   border-radius:28px;overflow:visible;isolation:isolate;position:relative;
   color:#fff;
+  scroll-snap-align:center;scroll-snap-stop:always;
   background:
     radial-gradient(120% 62% at 0% 0%,rgba(255,255,255,.20),transparent 58%),
-    radial-gradient(95% 55% at 100% 100%,rgba(244,219,172,.26),transparent 64%),
+    radial-gradient(95% 55% at 100% 100%,rgba(244,219,172,.24),transparent 64%),
     linear-gradient(162deg,var(--wallet-issuer) 0%,var(--wallet-issuer-dark) 100%);
   border:1px solid rgba(255,255,255,.17);
   box-shadow:0 26px 40px -22px rgba(8,14,30,.62),0 10px 18px -12px rgba(8,14,30,.40),inset 0 1px 0 rgba(255,255,255,.30),inset 0 -1px 0 rgba(0,0,0,.18);
-  transform:scale(.92);transform-origin:50% 45%;
-  filter:brightness(.78) saturate(.88);
-  transition:transform .45s cubic-bezier(.22,.8,.24,1),filter .35s ease,box-shadow .35s ease;
+  transform:scale(.93) translateZ(0);transform-origin:50% 50%;
+  will-change:transform;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  transition:transform .28s cubic-bezier(.22,.8,.24,1);
 }
-#walletCards.wallet-card-carousel>.wallet-bank-card-compact.wallet-v-card.is-active{transform:none;filter:none;border-color:rgba(255,255,255,.22)}
-#walletCards.wallet-card-carousel>.wallet-bank-card-compact.wallet-v-card.is-single-card,
-#walletCards.wallet-card-carousel.is-single>.wallet-bank-card-compact.wallet-v-card{transform:none;filter:none}
+#walletCards.wallet-card-carousel>.wallet-bank-card-compact.wallet-v-card.is-active{transform:scale(1) translateZ(0)}
 
-/* engraved ripple lines + fine grain, clipped to the card by inheriting its radius */
+/* inactive cards are dimmed with an overlay (opacity animates on the GPU; filters would not) */
+.wallet-v-card .wv-dim{position:absolute;inset:0;border-radius:inherit;background:#060913;opacity:.46;pointer-events:none;z-index:4;transition:opacity .28s ease}
+.wallet-v-card.is-active .wv-dim{opacity:0}
+
+/* ---- texture: visible film grain + a tidy pattern (set per card) ---- */
 .wallet-v-card::before,.wallet-v-card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1}
+.wallet-v-card::after{
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='g' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='7' stitchTiles='stitch'/><feColorMatrix type='matrix' values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.6 -.55'/></filter><rect width='200' height='200' filter='url(%23g)'/></svg>");
+  background-size:200px 200px;opacity:.4;
+}
 .wallet-v-card::before{
   background:
-    repeating-radial-gradient(circle at 108% 36%,rgba(255,255,255,0) 0 30px,rgba(255,255,255,.085) 30px 31px),
-    linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,0) 30%,rgba(0,0,0,.14) 100%);
-  -webkit-mask-image:linear-gradient(200deg,#000 0%,rgba(0,0,0,.85) 45%,rgba(0,0,0,.25) 100%);
-          mask-image:linear-gradient(200deg,#000 0%,rgba(0,0,0,.85) 45%,rgba(0,0,0,.25) 100%);
+    linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,0) 32%,rgba(0,0,0,.16) 100%);
 }
-.wallet-v-card::after{
-  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  background-size:160px 160px;mix-blend-mode:overlay;opacity:.28;
-}
+/* pattern layer: a real element so it can have its own fade mask */
+.wallet-v-card .wv-pattern{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+  -webkit-mask-image:linear-gradient(205deg,#000 0%,rgba(0,0,0,.55) 38%,transparent 66%);
+          mask-image:linear-gradient(205deg,#000 0%,rgba(0,0,0,.55) 38%,transparent 66%)}
+.wallet-v-card[data-pattern="0"] .wv-pattern{background:radial-gradient(rgba(255,255,255,.55) 1.1px,transparent 1.5px) 11px 11px/16px 16px}
+.wallet-v-card[data-pattern="1"] .wv-pattern{background:repeating-linear-gradient(135deg,rgba(255,255,255,.17) 0 1px,transparent 1px 10px)}
+.wallet-v-card[data-pattern="2"] .wv-pattern{background:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px) 0 0/20px 20px,linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px) 0 0/20px 20px}
 
-/* top row: chip + contactless */
-.wallet-v-card .wv-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-width:0}
+/* top row: chip + contactless, centered on one line */
+.wallet-v-card .wv-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
 .wallet-v-card .wv-top .wallet-chip{width:40px;height:30px;border-radius:7px;box-shadow:inset 0 0 0 1px rgba(59,38,20,.17),0 2px 6px rgba(0,0,0,.18)}
 .wallet-v-card .wallet-card-brand-right{gap:10px;align-items:center}
-.wallet-v-card .wv-contactless{opacity:.78;transform:rotate(0deg)}
-.wallet-v-card .wallet-pinned-indicator{font-size:14px;color:#f6e3b4;text-shadow:0 1px 3px rgba(0,0,0,.3)}
+.wallet-v-card .wv-contactless{opacity:.8;display:block}
+.wallet-v-card .wallet-pinned-indicator{font-size:14px;color:#f6e3b4;text-shadow:0 1px 3px rgba(0,0,0,.3);display:block}
 
 /* name block */
 .wallet-v-card .wv-mid{display:flex;flex-direction:column;gap:9px;min-width:0}
@@ -4604,8 +4612,10 @@ body.ledger-drive-picker-open #routeTicketOverlay{
   padding-bottom:.1em;text-shadow:0 2px 18px rgba(0,0,0,.22);
 }
 
-/* bottom block */
-.wallet-v-card .wv-bottom{display:flex;flex-direction:column;align-items:stretch;gap:11px;padding-top:15px;border-top:1px solid rgba(255,255,255,.17);min-width:0}
+/* bottom block: hatched divider, number, amount, due pill */
+.wallet-v-card .wv-bottom{display:flex;flex-direction:column;align-items:stretch;gap:11px;min-width:0}
+.wallet-v-card .wv-bottom::before{content:"";display:block;height:7px;border-radius:2px;margin-bottom:4px;opacity:.55;
+  background:repeating-linear-gradient(135deg,rgba(255,255,255,.7) 0 1.5px,transparent 1.5px 6px)}
 .wallet-v-card .wv-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .wallet-v-card .wv-number{font-size:calc(11.5px * var(--fs-scale));letter-spacing:.2em;opacity:.88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .wallet-v-card .wallet-network-name{font-size:calc(14px * var(--fs-scale));opacity:.95}
@@ -4618,13 +4628,12 @@ body.ledger-drive-picker-open #routeTicketOverlay{
 .wallet-v-card .wallet-due-status{
   align-self:flex-start;max-width:100%;text-align:left;
   padding:5px 11px;border-radius:999px;font-size:var(--fs-xs);font-weight:500;letter-spacing:.02em;
-  background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.18);
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.2);
 }
-.wallet-v-card .wallet-due-status.is-paid{background:rgba(176,238,203,.2);border-color:rgba(176,238,203,.42)}
+.wallet-v-card .wallet-due-status.is-paid{background:rgba(176,238,203,.22);border-color:rgba(176,238,203,.45)}
 
-/* position dots */
-.wallet-carousel-position{margin-bottom:20px}
+/* position dots, centered under the centered card */
+.wallet-carousel-position{margin-bottom:20px;justify-content:center}
 .wallet-position-dot.is-active{width:22px}
 
 /* ---- transactions: soft rounded sheet ---- */
@@ -4640,13 +4649,43 @@ body.ledger-drive-picker-open #routeTicketOverlay{
 }
 .wallet-transactions-heading h2{font-family:var(--font-ui);font-style:normal;font-weight:700;font-size:calc(22px * var(--fs-scale));letter-spacing:-.025em;line-height:1.1;margin:0}
 .wallet-transactions-header{margin-bottom:4px}
+
+/* Add expense / Mark paid: two real buttons that echo the card (gradient, grain, tile icon) */
 .wallet-transactions-panel .wallet-detail-actions{
-  grid-template-columns:1.3fr 1fr;gap:6px;margin:14px 0 22px;padding:5px;
-  background:var(--bar);border-radius:999px;
+  display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 24px;padding:0;background:none;border-radius:0;
 }
-.wallet-transactions-panel .wallet-detail-actions button{min-height:42px;border-radius:999px;border:0;font-weight:600;font-size:var(--fs-base);letter-spacing:.01em}
-.wallet-transactions-panel .wallet-detail-primary{box-shadow:0 6px 14px -8px rgba(0,0,0,.45)}
-.wallet-transactions-panel .wallet-detail-secondary{background:transparent;color:var(--text)}
+.wallet-transactions-panel .wallet-detail-actions button{
+  position:relative;isolation:isolate;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  min-height:50px;padding:8px 12px;border-radius:17px;
+  font-size:var(--fs-base);font-weight:600;letter-spacing:-.005em;line-height:1.1;white-space:nowrap;
+  transition:transform .15s ease;-webkit-tap-highlight-color:transparent;
+}
+.wallet-transactions-panel .wallet-detail-actions button:active{transform:scale(.975)}
+.wallet-transactions-panel .wallet-detail-actions .wd-ico{flex:none;width:26px;height:26px;border-radius:9px;display:grid;place-items:center}
+.wallet-transactions-panel .wallet-detail-actions .wd-ico svg{width:15px;height:15px;display:block}
+.wallet-transactions-panel .wallet-detail-actions .wd-txt{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* primary = the card itself */
+.wallet-transactions-panel .wallet-detail-primary{
+  color:#fff;border:1px solid rgba(255,255,255,.16);
+  background:
+    radial-gradient(120% 90% at 0% 0%,rgba(255,255,255,.22),transparent 60%),
+    linear-gradient(160deg,var(--tx-tint,#42454B),var(--tx-tint-dark,#1D2026));
+  box-shadow:0 14px 22px -14px rgba(8,14,30,.7),inset 0 1px 0 rgba(255,255,255,.28);
+}
+.wallet-transactions-panel .wallet-detail-primary::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;opacity:.4;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='g' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='7' stitchTiles='stitch'/><feColorMatrix type='matrix' values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.6 -.55'/></filter><rect width='200' height='200' filter='url(%23g)'/></svg>");
+  background-size:200px 200px;
+}
+.wallet-transactions-panel .wallet-detail-primary .wd-ico{background:rgba(255,255,255,.2)}
+/* secondary = same shape, quiet surface, card-colored icon tile */
+.wallet-transactions-panel .wallet-detail-secondary{
+  color:var(--text);background:var(--card-2);border:1px solid var(--line);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+}
+.wallet-transactions-panel .wallet-detail-secondary .wd-ico{color:#fff;background:linear-gradient(150deg,var(--tx-tint,#42454B),var(--tx-tint-dark,#1D2026));box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+
 .wallet-transactions-panel .wallet-detail-list-title{margin:0 2px 6px}
 .wallet-transactions-panel .wallet-detail-list-title h2{font-size:var(--fs-sm);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
 .wallet-transactions-panel .wallet-detail-expenses{border:0;background:transparent;padding:0;border-radius:0}
@@ -4661,10 +4700,22 @@ body.ledger-drive-picker-open #routeTicketOverlay{
 .wallet-detail-expense-row>span:not(.wallet-tx-icon){font-weight:600;font-size:var(--fs-base);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .wallet-detail-expense-row>button{background:transparent;color:var(--muted);width:30px;height:30px;border-radius:50%}
 .wallet-detail-expense-row>button:hover{background:var(--bar)}
+.wallet-transactions-panel .wallet-detail-empty{padding:26px 4px 18px}
 
 /* ---- responsive ---- */
+@media(min-width:601px){
+  /* soft fade where the carousel meets the column edge */
+  #walletCards.wallet-card-carousel{
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 9%,#000 91%,transparent 100%);
+            mask-image:linear-gradient(90deg,transparent 0,#000 9%,#000 91%,transparent 100%);
+  }
+}
+@media(max-width:600px){
+  /* let the neighbouring cards bleed to the screen edges (page padding is 16px) */
+  #walletCards.wallet-card-carousel{margin-inline:-16px}
+}
 @media(max-width:390px){
-  #walletCards.wallet-card-carousel{--cw:min(73%,268px);--cgap:12px}
+  #walletCards.wallet-card-carousel{--cw:min(70%,262px);--cgap:12px}
   .wallet-v-card .wv-product{font-size:calc(23px * var(--fs-scale))}
   .wallet-v-card .wv-amount-block strong{font-size:calc(24px * var(--fs-scale))}
 }
@@ -4677,12 +4728,10 @@ body.ledger-drive-picker-open #routeTicketOverlay{
   #walletCards.wallet-card-carousel{--cw:296px;--cgap:18px}
   #walletMainView>#walletTransactionsPanel{margin-top:14px;padding:32px 26px 22px}
   #walletCards.wallet-card-carousel>.wallet-bank-card-compact.wallet-v-card{padding:26px}
-  #walletCards.wallet-card-carousel>.wallet-bank-card-compact.wallet-v-card .wallet-issuer{font-size:calc(10.5px * var(--fs-scale))}
-  #walletCards.wallet-card-carousel>.wallet-bank-card-compact.wallet-v-card .wallet-bank-bottom strong{font-size:inherit}
 }
 @media (min-width:1500px){
   #walletMainView{grid-template-columns:minmax(0,640px) minmax(0,1fr);column-gap:40px}
 }
 @media (prefers-reduced-motion:reduce){
-  #walletCards.wallet-card-carousel>.wallet-bank-card-compact.wallet-v-card{transition:none}
+  #walletCards.wallet-card-carousel>.wallet-bank-card-compact.wallet-v-card,.wallet-v-card .wv-dim{transition:none}
 }
