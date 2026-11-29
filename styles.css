@@ -4969,3 +4969,31 @@ main .page {
   #app .modal-card,#app .route-modal-card{max-width:calc(100vw - 20px);}
   #app .modal-card form,#app .route-modal-card form{min-width:0;}
 }
+
+/* Ledger v149 — card entries, calendar forms, smooth swipe */
+.wallet-detail-expenses .wallet-detail-expense-row{
+  width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  min-height:59px;gap:12px;padding:10px 4px;border:0;border-bottom:1px solid var(--line);
+  border-radius:0;background:transparent;text-align:left;color:var(--text);cursor:pointer;
+}
+.wallet-detail-expenses .wallet-detail-expense-row:last-child{border-bottom:0}
+.wallet-detail-expense-row>div{min-width:0;display:flex;flex-direction:column;gap:2px}
+.wallet-detail-expense-row>div strong,.wallet-detail-expense-row>div small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wallet-detail-expense-row .wallet-row-amount{white-space:nowrap;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.wallet-detail-expense-row:hover{background:var(--card-2)}
+.wallet-bank-cycle{display:grid;gap:10px;min-width:0}
+.wallet-bank-cycle .row2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.wallet-bank-cycle input{min-width:0;width:100%;max-width:100%;height:44px;box-sizing:border-box}
+.wallet-computed-due{min-height:43px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;border-radius:var(--radius-md);border:1px dashed var(--line);background:var(--card-2)}
+.wallet-computed-due span{font-size:var(--fs-sm);color:var(--muted)}
+.wallet-computed-due strong{white-space:nowrap;font-size:var(--fs-base);font-weight:650}
+#walletCalendarNote{font-size:var(--fs-xs);margin:0;line-height:1.45}
+/* During a swipe, requestAnimationFrame sets the transform at every scroll position.
+   Avoid the binary active-class transition that previously snapped into place. */
+#walletCards.wallet-card-carousel>.wallet-bank-card-compact.wallet-v-card,
+#walletCards.wallet-card-carousel>.wallet-bank-card-compact.wallet-v-card.is-active,
+#walletCards.wallet-card-carousel .wallet-v-card .wv-dim{transition:none !important}
+@media(max-width:400px){.wallet-bank-cycle .row2{gap:7px}.wallet-bank-cycle input{padding-inline:7px}}
+
+/* The Auto card-color swatch should be a clean color circle, not a letter icon. */
+#walletColorPicker [data-wallet-color="auto"]{font-size:0 !important;letter-spacing:0 !important}

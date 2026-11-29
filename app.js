@@ -239,6 +239,7 @@ function normalize(raw) {
     last4: /^\d{4}$/.test(String((c && c.last4) || '')) ? String(c.last4) : '',
     dueAmount: Math.max(0, Number(c && c.dueAmount) || 0),
     manualDueDate: String((c && c.manualDueDate) || ''),
+    statementDate: isIsoDate(c && c.statementDate) ? c.statementDate : '',
     walletColor: ['auto','sapphire','amethyst','teal','rose','champagne','sage','graphite'].includes(c?.walletColor) ? c.walletColor : 'auto',
     pinned: Boolean(c?.pinned),
     displayOrder: c?.displayOrder != null && Number.isFinite(Number(c.displayOrder)) ? Number(c.displayOrder) : null,
@@ -483,8 +484,63 @@ function attachLongPress(element, callback) {
   element.addEventListener('contextmenu', e => { if (element._lpFired) e.preventDefault(); });
 }
 
+// National holidays declared by Malacañang as of November 29, 2026.
+// 2026: Proclamations 1006, 1189 and 1264; 2027: Proclamation 1427.
+// Excludes special WORKING days. Movable Eid dates / local proclamations require updates.
+const PH_NATIONAL_NONWORKING = {
+  2026: ['01-01','02-17','03-20','04-02','04-03','04-04','04-09','05-01','05-27','06-12','08-21','08-31','11-01','11-02','11-30','12-08','12-24','12-25','12-30','12-31'],
+  2027: ['01-01','02-06','03-25','03-26','03-27','04-09','05-01','06-12','08-21','08-30','11-01','11-02','11-30','12-08','12-24','12-25','12-30','12-31']
+};
+function creditCardDueDate(statementDate, daysAfter, philippine=true){
+  if(!isIsoDate(statementDate)) return '';
+  const [y,m,d]=statementDate.split('-').map(Number);
+  const dt=new Date(Date.UTC(y,m-1,d));
+  if(dt.getUTCFullYear()!==y||dt.getUTCMonth()!==m-1||dt.getUTCDate()!==d)return '';
+  dt.setUTCDate(dt.getUTCDate()+Math.max(0,Math.min(90,Math.floor(Number(daysAfter)||0))));
+  if(philippine){
+    // Weekend and proclaimed national non-working holidays push to the next workday.
+    for(let i=0;i<18;i++){
+      const year=dt.getUTCFullYear(),day=String(dt.getUTCMonth()+1).padStart(2,'0')+'-'+String(dt.getUTCDate()).padStart(2,'0');
+      if(dt.getUTCDay()!==0&&dt.getUTCDay()!==6&&!(PH_NATIONAL_NONWORKING[year]||[]).includes(day))break;
+      dt.setUTCDate(dt.getUTCDate()+1);
+    }
+  }
+  return dt.toISOString().slice(0,10);
+}
+function walletComputedDue(c){
+  if(isIsoDate(c?.statementDate))return creditCardDueDate(c.statementDate,c.dueDaysAfter||21,state.cur==='₱');
+  return c?.manualDueDate||''; // preserve historical cards until edited
+}
+function ensureCardCycleFields(){
+  const form=$('cardForm'); if(!form)return;
+  // Older GitHub index.html versions used different credit-card fields. Reuse the
+  // existing form without requiring the user to overwrite their index.html.
+  for(const id of ['cardDueAmount','cardManualDueDate']){
+    const input=$(id); if(!input)continue;
+    const wrap=input.closest('.row2')||input.closest('label')||input.parentElement;
+    if(wrap && wrap!==form)wrap.hidden=true;
+    input.required=false;
+  }
+  if($('cardCycleWrap'))$('cardCycleWrap').hidden=true;
+  for(const id of ['cardStmtDay','cardDueDays'])if($(id))$(id).required=false;
+  if($('walletBankCycleV149'))return;
+  const wrap=document.createElement('div');
+  wrap.id='walletBankCycleV149';wrap.className='wallet-bank-cycle';
+  wrap.innerHTML=`<div class="row2"><div><label class="lbl" for="walletStatementDate">Statement date</label><input type="date" id="walletStatementDate" required></div><div><label class="lbl" for="walletDueDaysAfter">Days after statement</label><input type="number" id="walletDueDaysAfter" min="1" max="90" inputmode="numeric" value="21" required></div></div><div class="wallet-computed-due"><span>Calculated due date</span><strong id="walletDuePreview">—</strong></div><p id="walletCalendarNote" class="fine">For PHP, national Philippine non-working holidays and weekends are skipped. Includes proclaimed 2026–2027 holidays; local, Eid and newly announced holidays require updates. Confirm bank policy.</p>`;
+  const actions=form.querySelector('.modal-actions');
+  if(actions)form.insertBefore(wrap,actions); else form.appendChild(wrap);
+  const refresh=()=>{
+    const date=$('walletStatementDate')?.value,days=Number($('walletDueDaysAfter')?.value);
+    const due=days>=1&&days<=90?creditCardDueDate(date,days,state.cur==='₱'):'';
+    if($('walletDuePreview'))$('walletDuePreview').textContent=due?new Date(due+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'—';
+    if($('walletCalendarNote'))$('walletCalendarNote').hidden=state.cur!=='₱';
+  };
+  wrap.addEventListener('input',refresh);wrap.addEventListener('change',refresh);
+}
+
 const cardModalType = () => (($$('#cardTypeSeg button.on')[0] || {}).dataset || {}).v || 'credit';
 function syncCardModalType() {
+  ensureCardCycleFields();
   if ($('cardCycleWrap')) $('cardCycleWrap').hidden = true;
   if ($('cardStmtDay')) $('cardStmtDay').required = false;
   if ($('cardDueDays')) $('cardDueDays').required = false;
@@ -497,10 +553,14 @@ function openCardModal(cardToEdit) {
   const field=(key,value)=>{if($(key))$(key).value=value;};
   field('cardBank',cardToEdit?.bank || ''); field('cardName',cardToEdit?.name || '');
   field('cardNetwork',cardToEdit?.network || 'visa'); field('cardLast4',cardToEdit?.last4 || '');
+  ensureCardCycleFields();
   walletSetColorChoice(cardToEdit?.walletColor || 'auto');
   field('cardDueAmount',cardToEdit?.dueAmount ?? '');
   field('cardManualDueDate',cardToEdit?.manualDueDate || '');
   field('cardStmtDay',cardToEdit?.statementDay || 15); field('cardDueDays',cardToEdit?.dueDaysAfter || 21);
+  const statement=cardToEdit?.statementDate || (isIsoDate(cardToEdit?.manualDueDate) ? (()=>{const d=new Date(cardToEdit.manualDueDate+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-(cardToEdit.dueDaysAfter||21));return d.toISOString().slice(0,10);})() : today());
+  field('walletStatementDate',statement);field('walletDueDaysAfter',cardToEdit?.dueDaysAfter||21);
+  $('walletStatementDate')?.dispatchEvent(new Event('input',{bubbles:true}));
   if ($('walletDeleteCard')) $('walletDeleteCard').hidden=!cardToEdit;
   syncCardModalType(); $('cardModal').hidden=false;
   $('cardBank')?.focus();
@@ -1054,13 +1114,14 @@ function computeCardStatus(c) {
 
   // v133: manual statement amounts are authoritative; no daily transaction logging needed.
   // Existing transactions remain in saved data but do not affect credit-card balances.
-  const manualDate = isIsoDate(c.manualDueDate) ? new Date(c.manualDueDate + 'T00:00:00') : dueDate;
+  const effectiveDate=walletComputedDue(c);
+  const manualDate = isIsoDate(effectiveDate) ? new Date(effectiveDate + 'T00:00:00') : dueDate;
   const daysToDue = Math.round((manualDate - todayZero) / 86400000);
   const manualDue = Math.max(0, Number(c.dueAmount) || 0);
   const walletExtras = (Array.isArray(c.walletExpenses) ? c.walletExpenses : [])
     .reduce((sum, expense) => sum + Math.max(0, Number(expense.amount) || 0), 0);
   const totalWalletDue = Math.round((manualDue + walletExtras)*100)/100;
-  const manualKey = isIsoDate(c.manualDueDate) ? c.manualDueDate : ymd(manualDate);
+  const manualKey = isIsoDate(effectiveDate) ? effectiveDate : ymd(manualDate);
   const manualPaid = !!c.lastPaid && c.lastPaid === manualKey;
   return { ...c, statementDay:stmtDay, dueDaysAfter, dueDate:manualDate, cutoffDate, cutoffStr:manualKey,
     paid:manualPaid, daysLeft:daysToDue, currentDueSpent:totalWalletDue, nextCycleSpent:0 };
@@ -2316,7 +2377,7 @@ function walletOrderedCards(){
       const ao=a.displayOrder??Number.MAX_SAFE_INTEGER,bo=b.displayOrder??Number.MAX_SAFE_INTEGER;
       if(ao!==bo)return ao-bo;
     }
-    return String(a.manualDueDate||'9999').localeCompare(String(b.manualDueDate||'9999'));
+    return String(walletComputedDue(a)||'9999').localeCompare(String(walletComputedDue(b)||'9999'));
   });
 }
 function walletMoveCard(id,direction){
@@ -2373,8 +2434,26 @@ function walletSetActiveCard(id, move=true){
     if(scroller){
       const left=target.offsetLeft-els[0].offsetLeft;
       scroller.scrollTo({left,behavior:'smooth'});
+      walletQueueSwipeVisuals();
     }
   }
+}
+let walletCardFrame=0;
+function walletUpdateSwipeVisuals(){
+  walletCardFrame=0;
+  const scroller=$('walletCards');if(!scroller)return;
+  const cards=walletCarouselCards();
+  const mid=scroller.getBoundingClientRect().left+scroller.clientWidth/2;
+  const span=Math.max(1,(cards[0]?.getBoundingClientRect().width||280)*.82);
+  cards.forEach(el=>{
+    const r=el.getBoundingClientRect();const fraction=Math.max(0,1-Math.abs(r.left+r.width/2-mid)/span);
+    const scale=.935+.065*fraction;
+    el.style.transform=`scale(${scale.toFixed(4)}) translateZ(0)`;
+    const dim=el.querySelector('.wv-dim');if(dim)dim.style.opacity=String((.42*(1-fraction)).toFixed(3));
+  });
+}
+function walletQueueSwipeVisuals(){
+  if(!walletCardFrame)walletCardFrame=requestAnimationFrame(walletUpdateSwipeVisuals);
 }
 function walletCardNearestToScroll(){
   const scroller=$('walletCards'), els=walletCarouselCards();
@@ -2388,7 +2467,8 @@ function walletCardNearestToScroll(){
 function walletCardMarkup(c, index) {
   const [primary,secondary]=walletPalette(c);
   const s=computeCardStatus(c);
-  const dueText=isIsoDate(c.manualDueDate) ? fmtLong(new Date(c.manualDueDate+'T00:00:00')) : 'Date not set';
+  const effectiveDue=walletComputedDue(c);
+  const dueText=isIsoDate(effectiveDue) ? fmtLong(new Date(effectiveDue+'T00:00:00')) : 'Date not set';
   const contactless='<svg class="wv-contactless" viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M8 8c6 4 6 8 0 12M14 5c8 5 8 13 0 18M20 2c9 7 9 17 0 24"/></svg>';
   // v145: tall portrait card. Class names used by the carousel/long-press code are unchanged.
   let ph=0;const pseed=String(c.id||c.bank||'');for(let i=0;i<pseed.length;i++)ph=(ph*31+pseed.charCodeAt(i))|0;
@@ -2429,7 +2509,6 @@ function walletDetailMarkup(card) {
   const [tint,tintDark]=walletPalette(card);
   const entries=(card.walletExpenses||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const niceDate=d=>isIsoDate(d)?fmtLong(new Date(d+'T00:00:00')):String(d||'');
-  const initial=t=>{const ch=String(t||'').trim().charAt(0);return ch?ch.toUpperCase():'•';};
   const icoPlus='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
   const icoCheck='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   return `<div class="wallet-detail-actions" style="--tx-tint:${tint};--tx-tint-dark:${tintDark}">
@@ -2437,12 +2516,10 @@ function walletDetailMarkup(card) {
     <button type="button" class="wallet-detail-secondary" data-wallet-detail-action="paid"><span class="wd-ico">${icoCheck}</span><span class="wd-txt">${s.paid?'Payment details':'Mark paid'}</span></button>
   </div>
   <div class="wallet-detail-list-title"><h2>Recent activity</h2><span>${entries.length} ${entries.length===1?'entry':'entries'}</span></div>
-  <div class="wallet-detail-expenses" style="--tx-tint:${tint};--tx-tint-dark:${tintDark}">${entries.length?entries.map(x=>`<div class="wallet-detail-expense-row">
-    <span class="wallet-tx-icon" aria-hidden="true">${esc(initial(x.title))}</span>
+  <div class="wallet-detail-expenses" style="--tx-tint:${tint};--tx-tint-dark:${tintDark}">${entries.length?entries.map(x=>`<button type="button" class="wallet-detail-expense-row" data-wallet-detail-action="edit-expense" data-expense-id="${esc(x.id)}" aria-label="Edit ${esc(x.title)}">
     <div><strong>${esc(x.title)}</strong><small>${esc(niceDate(x.date))}</small></div>
-    <span>${money(x.amount)}</span>
-    <button type="button" data-wallet-detail-action="delete-expense" data-expense-id="${esc(x.id)}" aria-label="Delete ${esc(x.title)}">×</button>
-  </div>`).join(''):'<p class="wallet-detail-empty">No transactions for this card yet.</p>'}</div>`;
+    <span class="wallet-row-amount">${money(x.amount)}</span>
+  </button>`).join(''):'<p class="wallet-detail-empty">No transactions for this card yet.</p>'}</div>`;
 }
 function openWalletDetail(id){
   walletSetActiveCard(id,true);
@@ -2481,17 +2558,40 @@ function armWalletCardLongPress(){
     el.addEventListener('contextmenu',e=>{e.preventDefault();clear();if(!triggered){walletIgnoreNextClick=true;walletCardActions(state.cards.find(c=>c.id===el.dataset.cardId));}});
   });
 }
-function openWalletExpenseModal(card) {
+function ensureWalletEditActions(){
+  const form=$('walletExpenseForm');if(!form)return;
+  const submit=form.querySelector('button[type="submit"]');if(submit)submit.id='walletExpenseSaveButton';
+  if(!$('walletExpenseDeleteButton')){
+    const btn=document.createElement('button');btn.type='button';btn.id='walletExpenseDeleteButton';btn.className='secondary danger';btn.textContent='Delete transaction';btn.hidden=true;
+    (submit?.parentElement||form).appendChild(btn);
+    btn.onclick=()=>{
+      const card=state.cards.find(c=>c.id===$('walletExpenseCardId')?.value);
+      if(!card||!walletEditingExpenseId)return;
+      if(!confirm('Delete this transaction?'))return;
+      card.walletExpenses=(card.walletExpenses||[]).filter(x=>x.id!==walletEditingExpenseId);
+      card.lastPaid='';card.paidOn='';save();closeWalletExpenseModal();renderAll();toast('Transaction deleted');
+    };
+  }
+}
+let walletEditingExpenseId=null;
+function openWalletExpenseModal(card,expense=null) {
   if (!card || !$('walletExpenseModal')) return;
   $('walletExpenseForm')?.reset();
   $('walletExpenseCardId').value = card.id;
-  $('walletExpenseDate').value = today();
+  walletEditingExpenseId=expense?.id||null;
+  $('walletExpenseTitle').value=expense?.title||'';
+  $('walletExpenseAmount').value=expense?.amount??'';
+  $('walletExpenseDate').value = expense?.date||today();
+  ensureWalletEditActions();
+  if($('walletExpenseSaveButton'))$('walletExpenseSaveButton').textContent=expense?'Save changes':'Add expense';
+  if($('walletExpenseDeleteButton'))$('walletExpenseDeleteButton').hidden=!expense;
   $('walletExpenseCardLabel').textContent = `${card.bank} · ${card.name}${card.last4 ? ' ·•••• ' + card.last4 : ''}`;
   $('walletExpenseModal').hidden = false;
   $('walletExpenseTitle')?.focus();
 }
 function closeWalletExpenseModal() {
   if ($('walletExpenseModal')) $('walletExpenseModal').hidden = true;
+  walletEditingExpenseId=null;
 }
 function renderWalletCards() {
   const all=(state.cards||[]).filter(c=>c.type!=='debit');
@@ -2508,6 +2608,7 @@ function renderWalletCards() {
   armWalletCardLongPress();
   walletSetActiveCard(selectedWalletCardId,false);
   renderWalletDetail();
+  requestAnimationFrame(walletUpdateSwipeVisuals);
   const cards=walletCarouselCards();
   if(cards.length){
     const active=cards.find(c=>c.dataset.cardId===selectedWalletCardId)||cards[0];
@@ -3747,16 +3848,17 @@ function bind() {
     const network=$('cardNetwork')?.value||'visa';
     const walletColor=$('cardColor')?.value||'auto';
     const last4=($('cardLast4')?.value||'').trim();
-    const dueAmount=Number($('cardDueAmount')?.value);
-    const manualDueDate=$('cardManualDueDate')?.value||'';
-    if(!bank||!name||!isIsoDate(manualDueDate)||!Number.isFinite(dueAmount)||dueAmount<0) {toast('Enter a bank, card type, amount, and due date.');return;}
+    const statementDate=$('walletStatementDate')?.value||'';
+    const dueDaysAfter=Number($('walletDueDaysAfter')?.value);
+    const manualDueDate=creditCardDueDate(statementDate,dueDaysAfter,state.cur==='₱');
+    if(!bank||!name||!isIsoDate(statementDate)||!Number.isInteger(dueDaysAfter)||dueDaysAfter<1||dueDaysAfter>90||!manualDueDate) {toast('Enter a bank, card name, statement date and bank due-date days.');return;}
     if(last4&&!/^\d{4}$/.test(last4)) {toast('The card number must be exactly four digits, or blank.');return;}
     const id=$('cardId')?.value||'';
     const existing=state.cards.find(c=>c.id===id);
     // Changing due date or amount starts a new statement and resets its paid mark.
-    const resetPaid=existing&&(existing.manualDueDate!==manualDueDate||Number(existing.dueAmount)!==dueAmount);
-    saveCard({id,type:'credit',bank,name,network,last4,dueAmount,manualDueDate,walletColor,
-      statementDay:existing?.statementDay||15,dueDaysAfter:existing?.dueDaysAfter||21,
+    const resetPaid=existing&&(existing.statementDate!==statementDate||existing.dueDaysAfter!==dueDaysAfter);
+    saveCard({id,type:'credit',bank,name,network,last4,dueAmount:existing?.dueAmount||0,manualDueDate,walletColor,statementDate,
+      statementDay:Number(statementDate.slice(8,10)),dueDaysAfter,
       lastPaid:resetPaid?'':(existing?.lastPaid||''),paidOn:resetPaid?'':(existing?.paidOn||'')});
     closeCardModal();toast('Credit card saved');
   });
@@ -3775,8 +3877,9 @@ function bind() {
   // Card carousel: a horizontal swipe selects the nearest card and refreshes
   // the single transaction panel below it (no separate subpage).
   on('walletCards','scroll',()=>{
+    walletQueueSwipeVisuals();
     if(walletCarouselScrollTimer)clearTimeout(walletCarouselScrollTimer);
-    walletCarouselScrollTimer=setTimeout(walletCardNearestToScroll,65);
+    walletCarouselScrollTimer=setTimeout(walletCardNearestToScroll,110);
   });
   on('walletCarouselPosition','click',e=>{
     const dot=e.target.closest('[data-wallet-position]');if(!dot)return;
@@ -3790,12 +3893,9 @@ function bind() {
     const c=state.cards.find(card=>card.id===selectedWalletCardId);if(!c)return;
     if(el.dataset.walletDetailAction==='add-expense')openWalletExpenseModal(c);
     else if(el.dataset.walletDetailAction==='paid')openPaidModal(c.id);
-    else if(el.dataset.walletDetailAction==='delete-expense'){
+    else if(el.dataset.walletDetailAction==='edit-expense'){
       const item=(c.walletExpenses||[]).find(x=>x.id===el.dataset.expenseId);
-      if(item && confirm(`Delete ${item.title} from this card?`)){
-        c.walletExpenses=c.walletExpenses.filter(x=>x.id!==item.id);
-        c.lastPaid='';c.paidOn='';save();renderAll();toast('Expense deleted');
-      }
+      if(item)openWalletExpenseModal(c,item);
     }
   });
   on('walletExpenseCancel','click',closeWalletExpenseModal);
@@ -3808,9 +3908,11 @@ function bind() {
     const date=$('walletExpenseDate')?.value||'';
     if(!card||!title||!Number.isFinite(amount)||amount<=0||!isIsoDate(date)){toast('Enter a name, positive amount, and date.');return;}
     if(!Array.isArray(card.walletExpenses))card.walletExpenses=[];
-    card.walletExpenses.push({id:'we_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),title,amount:Math.round(amount*100)/100,date});
+    const existingExpense=walletEditingExpenseId?(card.walletExpenses||[]).find(x=>x.id===walletEditingExpenseId):null;
+    if(existingExpense)Object.assign(existingExpense,{title,amount:Math.round(amount*100)/100,date});
+    else card.walletExpenses.push({id:'we_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),title,amount:Math.round(amount*100)/100,date});
     card.lastPaid='';card.paidOn='';
-    save();closeWalletExpenseModal();renderAll();toast('Expense added to card');
+    save();closeWalletExpenseModal();renderAll();toast(existingExpense?'Transaction updated':'Expense added to card');
   });
   on('cardsList', 'click', e => {
     const editBtn = e.target.closest('.edit-card-btn');

@@ -1,11 +1,10 @@
-# Ledger v148 — Typography, Headers & Compact Controls
+# Ledger v149 — editable card transactions + PH credit-card due dates + smooth carousel
 
-Based on v147. Upload `app.js`, `styles.css`, and `sw.js` to the same GitHub repo paths. Keep your existing `index.html`, Supabase config, and assets unchanged.
+Based on v148. Upload `app.js`, `styles.css`, `sw.js`; keep existing `index.html`, `config.js`, and assets. No new Supabase SQL.
 
-- Apple platforms: native system font. Android/Windows and other non-Apple platforms: Plus Jakarta Sans via Google Fonts (internet required; graceful system fallback).
-- Shared main header height, typography and top alignment across Home, Cards, Bills, Itinerary and Settings.
-- Unified heading/body spacing and compact buttons/inputs with minimum 42px touch targets.
-- Page width baseline remains Bills (v147). User text-size preference remains supported.
-- No database or business-logic changes.
-
-After publishing, refresh the web app or reopen the installed PWA to pick up the service-worker cache.
+- Tap a transaction in Cards to edit it; reuse the existing expense sheet and delete there. Colored initials removed from the list.
+- Credit card editor uses statement date and bank calendar-day interval. The read-only due date is rolled to the next working day for PHP when landing on a Saturday, Sunday or known PH national non-working holiday. The previously saved due amount is preserved for EXISTING cards, to avoid silently discarding historical balances; new cards start at 0 and activity adds to balances.
+- Official holiday baselines: 2026 Proclamations 1006, 1189, 1264; 2027 Proclamation 1427. Newly proclaimed, local, movable Eid, and years after 2027 are not automatically loaded. For those dates verify the actual bank deadline.
+- Smooth per-frame carousel interpolation instead of binary scale transitions.
+- The original HTML is unchanged: newly required form inputs are inserted by app.js at runtime, making this compatible with the existing uploaded v148 package that contained no index.html.
+- After updating GitHub, hard refresh the installed app to bust cache.
