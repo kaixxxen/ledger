@@ -1,7 +1,9 @@
-# Ledger v151 — Numeric statement days
+Ledger v152 — Figtree typography
 
-Based on v150. The credit-card Statement day dropdown now displays numbers only (1 through 31) without st/nd/rd/th suffixes.
+Based on v151. Replaces the app-wide typeface with Figtree on Apple, Android, Windows and other platforms. Maintains existing font sizes, weights, spacing, interface, and functionality. Uses Google Fonts with system fallback.
 
-Replace `app.js` and `sw.js` in GitHub. `styles.css` is unchanged from v150 and included for convenience. Keep your existing `index.html`, `config.js`, assets, and Supabase configuration.
+Replace in your GitHub repository:
+- styles.css
+- sw.js
 
-No database changes required. The recurring statement-date and Philippine working-day calculations remain unchanged.
+app.js is included unchanged for reference; do not need to replace. Keep the existing index.html, config.js, database and assets. Refresh/reopen after deployment for the new service worker cache.
