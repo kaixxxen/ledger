@@ -2235,13 +2235,13 @@ function importCsv(file) {
 // v133: Cards dashboard. Card product, network, and last four digits distinguish same-bank cards.
 // v136: issuer-neutral pastels. Stable color per saved card, independent of bank.
 const WALLET_PASTELS = [
-  ['#C5B4F0','#B39DEC'],  // lilac
-  ['#B7E5B4','#A7DBA5'],  // mint
-  ['#F1C3BA','#E9B0A4'],  // blush
-  ['#BBDFF0','#A5D0E6'],  // ice
-  ['#F5E1AB','#ECD494'],  // butter
-  ['#E8C5DF','#DBB2D0'],  // orchid
-  ['#C7D1F2','#B3C2E8']   // periwinkle
+  ['#222D48','#0F1629'], // sapphire
+  ['#544077','#291D43'], // amethyst
+  ['#1B6666','#12333F'], // teal
+  ['#6D4054','#362338'], // rosewood
+  ['#574531','#27232A'], // champagne charcoal
+  ['#36577C','#192940'], // midnight blue
+  ['#426157','#202F36']  // deep sage
 ];
 function walletPalette(card) {
   const seed=String(card?.id || `${card?.bank || ''}:${card?.name || ''}`);
@@ -2293,14 +2293,15 @@ function walletCardNearestToScroll(){
 
 function walletCardMarkup(c, index) {
   const [primary,secondary]=walletPalette(c);
-  const light=true;
+  const light=false;
   const s=computeCardStatus(c);
   const dueText=isIsoDate(c.manualDueDate) ? fmtLong(new Date(c.manualDueDate+'T00:00:00')) : 'Date not set';
   return `<article class="wallet-bank-card wallet-bank-card-compact${light?' wallet-light-card':''}"
      style="--wallet-issuer:${primary};--wallet-issuer-dark:${secondary};--wallet-depth:${index + 1}" data-card-id="${esc(c.id)}"
      role="button" tabindex="0" aria-label="Open ${esc(c.bank)} ${esc(c.name)} card expenses">
       <div class="wallet-bank-top"><div class="wallet-bank-title"><span class="wallet-issuer">${esc(c.bank)}</span><small>${esc(c.name)}</small></div>${walletNetwork(c.network)}</div>
-      <div class="wallet-bank-middle"><span>${c.last4?'•••• '+esc(c.last4):'Credit card'}</span><span class="wallet-due-status${s.paid?' is-paid':''}">${s.paid?'Paid':'Due '+esc(dueText)}</span></div>
+      <div class="wallet-card-physical" aria-hidden="true"><span class="wallet-chip"><i></i><i></i><i></i><i></i></span><svg viewBox="0 0 28 28" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M8 8c6 4 6 8 0 12M14 5c8 5 8 13 0 18M20 2c9 7 9 17 0 24"/></svg></div>
+      <div class="wallet-bank-middle"><span>${c.last4?'•••• •••• •••• '+esc(c.last4):'Credit card'}</span><span class="wallet-due-status${s.paid?' is-paid':''}">${s.paid?'Paid':'Due '+esc(dueText)}</span></div>
       <div class="wallet-bank-bottom"><div><small>Total due</small><strong>${money(s.currentDueSpent)}</strong></div><span class="wallet-card-chevron" aria-hidden="true">›</span></div>
     </article>`;
 }
@@ -2319,15 +2320,11 @@ function walletCardActions(card) {
 function walletDetailMarkup(card) {
   const s=computeCardStatus(card);
   const entries=(card.walletExpenses||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  return `<div class="wallet-selected-summary">
-    <div><small>Selected card · ${esc(card.network||'Credit')}</small><strong>${money(s.currentDueSpent)}</strong></div>
-    <span class="wallet-selected-due">${s.paid?'Paid':'Due '+esc(isIsoDate(card.manualDueDate)?fmtShort(new Date(card.manualDueDate+'T00:00:00')):'date not set')}</span>
-  </div>
-  <div class="wallet-detail-actions">
+  return `<div class="wallet-detail-actions">
     <button type="button" class="wallet-detail-primary" data-wallet-detail-action="add-expense">+ Add expense</button>
     <button type="button" class="wallet-detail-secondary" data-wallet-detail-action="paid">${s.paid?'Payment details':'Mark paid'}</button>
   </div>
-  <div class="wallet-detail-list-title"><h2>Transactions</h2><span>${entries.length} ${entries.length===1?'entry':'entries'}</span></div>
+  <div class="wallet-detail-list-title"><h2>Recent activity</h2><span>${entries.length} ${entries.length===1?'entry':'entries'}</span></div>
   <div class="wallet-detail-expenses">${entries.length?entries.map(x=>`<div class="wallet-detail-expense-row">
     <div><strong>${esc(x.title)}</strong><small>${esc(x.date)}</small></div>
     <span>${money(x.amount)}</span>
@@ -2389,11 +2386,8 @@ function renderWalletCards() {
   const statuses=sorted.map(computeCardStatus);
   const openCards=statuses.filter(c=>!c.paid);
   const total=openCards.reduce((v,c)=>v+c.currentDueSpent,0);
-  if($('walletTotalDue'))$('walletTotalDue').textContent=money(total);
-  if($('walletCardCount'))$('walletCardCount').textContent=`${all.length} credit ${all.length===1?'card':'cards'}`;
   if($('walletCount'))$('walletCount').textContent=`${all.length} saved`;
   const upcoming=openCards.filter(c=>isIsoDate(c.manualDueDate)).sort((a,b)=>a.daysLeft-b.daysLeft)[0];
-  if($('walletNextDue'))$('walletNextDue').textContent=upcoming?`Next: ${esc(upcoming.bank)} · ${fmtShort(upcoming.dueDate)}`:'No upcoming payments';
   if($('walletCards'))$('walletCards').innerHTML=sorted.length?sorted.map(walletCardMarkup).join(''):
     '<div class="wallet-empty"><strong>No credit cards yet</strong><span>Add a card to track its due amount and expenses.</span><button class="primary" type="button" id="walletEmptyAdd">Add your first card</button></div>';
   if(!sorted.some(c=>c.id===selectedWalletCardId))selectedWalletCardId=sorted[0]?.id||null;

@@ -4329,19 +4329,26 @@ body.ledger-drive-picker-open #routeTicketOverlay{
 .wallet-toolbar{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
 .wallet-toolbar h2{margin:0;color:var(--text);font-size:var(--fs-lg);letter-spacing:-.02em;text-transform:none;font-weight:700}
 .wallet-card-list{display:flex;gap:14px;margin-bottom:4px;isolation:isolate;padding:3px 0 6px}
-.wallet-bank-card{width:100%;min-height:188px;padding:20px;border-radius:19px;background:var(--wallet-issuer);color:#202024;display:flex;flex-direction:column;justify-content:space-between;gap:12px;overflow:hidden;box-shadow:none;border:1px solid rgba(27,25,29,.10)}
-.wallet-light-card{color:#202024}
+.wallet-bank-card{width:100%;min-height:230px;padding:20px;border-radius:22px;background:linear-gradient(129deg,rgba(255,255,255,.21) 0%,rgba(255,255,255,0) 32%),radial-gradient(ellipse 85% 100% at 111% 114%,rgba(232,208,158,.38),transparent 60%),linear-gradient(142deg,var(--wallet-issuer) 0%,var(--wallet-issuer-dark) 100%);color:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:10px;overflow:hidden;box-shadow:0 11px 25px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.24);border:1px solid rgba(255,255,255,.23)}
+.wallet-light-card{color:#fff}
 .wallet-bank-top,.wallet-bank-middle,.wallet-bank-bottom{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;min-width:0}
 .wallet-bank-title{display:flex;flex-direction:column;gap:4px;min-width:0;overflow:hidden}
 .wallet-issuer{font-size:calc(22px * var(--fs-scale));font-weight:800;letter-spacing:-.025em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wallet-bank-title small{font-size:var(--fs-base);line-height:1.3;opacity:.92;overflow-wrap:anywhere}
 .wallet-network-name{font-size:calc(17px * var(--fs-scale));font-weight:900;font-style:italic;white-space:nowrap;letter-spacing:-.03em}
 .wallet-mastercard{position:relative;display:block;width:51px;height:30px;flex:none}
-.wallet-mastercard i{position:absolute;top:2px;width:27px;height:27px;border-radius:50%;background:#202024;opacity:.80}
-.wallet-mastercard i+i{left:18px;background:#202024;opacity:.34}
+.wallet-mastercard i{position:absolute;top:2px;width:27px;height:27px;border-radius:50%;background:#EA322B;opacity:1}
+.wallet-mastercard i+i{left:18px;background:#F6A31B;opacity:.92}
+.wallet-card-physical{display:flex;align-items:center;justify-content:space-between;gap:12px;opacity:.90;margin-top:auto;padding-top:8px}
+.wallet-chip{width:42px;height:32px;border:1px solid rgba(255,245,214,.8);border-radius:7px;background:linear-gradient(125deg,#FAE7B4,#BCA06A 55%,#F6E5BC);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(59,38,20,.17)}
+.wallet-chip i{border-right:1px solid rgba(71,57,34,.48);border-bottom:1px solid rgba(71,57,34,.42);border-radius:30%}
+.wallet-card-physical svg{opacity:.85}
+.wallet-bank-card-compact .wallet-bank-middle{margin-top:4px;gap:8px}
+.wallet-bank-card-compact .wallet-bank-middle>span:first-child{letter-spacing:.085em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wallet-bank-card-compact .wallet-bank-bottom{margin-top:4px;align-items:end}
 .wallet-bank-middle{align-items:center;color:inherit;font-size:var(--fs-sm)}
-.wallet-due-status{background:rgba(255,255,255,.26);color:#202024;padding:6px 9px;border-radius:10px;max-width:60%;text-align:right;font-size:var(--fs-xs)}
-.wallet-light-card .wallet-due-status{background:rgba(255,255,255,.35);color:#202024}
+.wallet-due-status{background:rgba(255,255,255,.16);color:#fff;padding:6px 9px;border-radius:10px;max-width:60%;text-align:right;font-size:var(--fs-xs)}
+.wallet-light-card .wallet-due-status{background:rgba(255,255,255,.18);color:#fff}
 .wallet-due-status.is-paid{background:rgba(255,255,255,.2)}
 .wallet-bank-bottom{align-items:end}
 .wallet-bank-bottom>div:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -4375,13 +4382,13 @@ body.ledger-drive-picker-open #routeTicketOverlay{
   cursor:pointer;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none;
 }
 /* Wallet stack: previous card retains an exposed, tappable top edge. */
-.wallet-card-list>.wallet-bank-card-compact{box-shadow:0 5px 0 rgba(10,10,10,.12)}
+.wallet-card-list>.wallet-bank-card-compact{box-shadow:0 12px 28px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.20)}
 .wallet-card-list>.wallet-bank-card-compact:focus-visible{outline:3px solid var(--text);outline-offset:2px}
 .wallet-bank-card-compact:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .wallet-bank-card-compact .wallet-issuer{font-size:calc(19px * var(--fs-scale))}
 .wallet-bank-card-compact .wallet-bank-title small{font-size:var(--fs-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wallet-bank-card-compact .wallet-bank-middle{font-size:var(--fs-xs)}
-.wallet-bank-card-compact .wallet-due-status{font-size:var(--fs-xs);padding:4px 7px}
+.wallet-bank-card-compact .wallet-bank-middle{font-size:var(--fs-xs);align-items:center}
+.wallet-bank-card-compact .wallet-due-status{font-size:var(--fs-xs);padding:5px 8px;flex-shrink:0}
 .wallet-bank-card-compact .wallet-bank-bottom strong{font-size:calc(22px * var(--fs-scale))}
 .wallet-card-chevron{font-size:30px;font-weight:300;opacity:.75;line-height:1;align-self:center}
 .wallet-detail-top{justify-content:flex-start;gap:12px;margin-bottom:20px}
@@ -4435,8 +4442,8 @@ body.ledger-drive-picker-open #routeTicketOverlay{
 #walletCards.wallet-card-carousel>.wallet-bank-card-compact{
   position:relative;flex:0 0 100%;max-width:100%;min-width:0;
   margin:0 !important;scroll-snap-align:start;
-  min-height:200px;padding:20px;border-radius:20px;
-  box-shadow:none;transition:border-color .15s ease;
+  min-height:254px;padding:22px;border-radius:22px;
+  transition:border-color .15s ease;
   -webkit-touch-callout:none;
 }
 #walletCards.wallet-card-carousel>.wallet-bank-card-compact.is-active{
@@ -4452,75 +4459,31 @@ body.ledger-drive-picker-open #routeTicketOverlay{
 .wallet-transactions-heading{min-width:0}
 .wallet-transactions-heading h2{font-size:var(--fs-lg);text-transform:none;letter-spacing:-.02em;color:var(--text);margin:0 0 2px}
 .wallet-transactions-heading p{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-xs)}
-.wallet-selected-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
-.wallet-selected-summary>div{display:flex;flex-direction:column;gap:3px;min-width:0}
-.wallet-selected-summary small{font-size:var(--fs-xs);color:var(--muted)}
-.wallet-selected-summary strong{font-size:calc(22px * var(--fs-scale));letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.wallet-selected-due{font-size:var(--fs-xs);color:var(--muted);text-align:right}
 .wallet-transactions-panel .wallet-detail-actions{margin:12px 0 23px}
 .wallet-transactions-panel .wallet-detail-list-title h2{font-size:var(--fs-md)}
 .wallet-transactions-panel .wallet-detail-expenses{background:transparent}
 @media(max-width:390px){
-  #walletCards.wallet-card-carousel>.wallet-bank-card-compact{min-height:188px;padding:17px}
+  #walletCards.wallet-card-carousel>.wallet-bank-card-compact{min-height:238px;padding:19px}
   #walletCards.wallet-card-carousel{gap:12px}
 }
 
-/* Ledger v139 — native desktop Cards workspace. Other pages keep their v138 styling. */
+/* Ledger v140 — Premium Cards desktop layout. No redundant total-due tile. */
 @media (min-width:900px) and (max-width:1099px){
-  #page-expenses{display:block;min-width:0;max-width:700px;margin-inline:auto;}
-  #walletMainView{min-width:0;}
-  #walletCards.wallet-card-carousel{max-width:540px;}
+  #page-expenses{max-width:800px;margin-inline:auto}
+  #walletCards.wallet-card-carousel{max-width:660px}
 }
 @media (min-width:1100px){
-  #page-expenses{width:100%;max-width:1120px;margin-inline:auto;}
-  #walletMainView{
-    display:grid;
-    grid-template-columns:minmax(0, 0.92fr) minmax(0, 1.28fr);
-    grid-template-rows:auto auto auto auto auto auto 1fr;
-    gap:0 28px;
-    min-width:0;
-    align-items:start;
-  }
-  #walletMainView > .cards-page-heading{grid-column:1/-1;grid-row:1;margin-bottom:8px;}
-  #walletMainView > .cards-page-caption{grid-column:1/-1;grid-row:2;margin-bottom:20px;}
-  #walletMainView > .wallet-overview{
-    grid-column:1/-1;grid-row:3;min-width:0;
-    margin-bottom:30px;padding:22px 28px;
-    display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:20px;row-gap:6px;align-items:center;
-  }
-  #walletMainView > .wallet-overview > span{grid-column:1;grid-row:1;}
-  #walletMainView > .wallet-overview > strong{grid-column:1;grid-row:2;}
-  #walletMainView > .wallet-overview > .wallet-overview-meta{
-    grid-column:2;grid-row:1/span 2;
-    display:flex;flex-direction:column;align-items:flex-end;justify-content:center;
-    gap:9px;text-align:right;margin:0;
-  }
-  #walletMainView > .wallet-toolbar{grid-column:1;grid-row:4;margin-bottom:12px;}
-  #walletMainView > #walletCards{
-    grid-column:1;grid-row:5;min-width:0;width:100%;
-    margin-bottom:8px;
-  }
-  #walletMainView > #walletCarouselPosition{grid-column:1;grid-row:6;margin-bottom:6px;}
-  #walletMainView > #walletTransactionsPanel{
-    grid-column:2;grid-row:4/7;
-    min-width:0;min-height:310px;margin:0;
-    border:1px solid var(--line);border-radius:20px;
-    background:var(--card);
-    padding:22px 24px 24px;
-  }
-  #walletMainView > .wallet-disclaimer{grid-column:1;grid-row:7;padding-top:6px;}
-  #walletMainView .wallet-selected-summary{background:var(--card-2);}
-  #walletMainView .wallet-detail-expenses{border-color:var(--line);}
-  #walletCards.wallet-card-carousel>.wallet-bank-card-compact{
-    min-height:238px;padding:24px;
-  }
-  #walletCards.wallet-card-carousel>.wallet-bank-card-compact .wallet-issuer{
-    font-size:calc(24px * var(--fs-scale));
-  }
-  #walletCards.wallet-card-carousel>.wallet-bank-card-compact .wallet-bank-bottom strong{
-    font-size:calc(28px * var(--fs-scale));
-  }
+  #page-expenses{width:100%;max-width:1180px;margin-inline:auto}
+  #walletMainView{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);column-gap:32px;align-items:start;min-width:0}
+  #walletMainView>.cards-page-heading{grid-column:1/-1;grid-row:1;margin-bottom:10px}
+  #walletMainView>.cards-page-caption{grid-column:1/-1;grid-row:2;margin-bottom:26px}
+  #walletMainView>.wallet-toolbar{grid-column:1;grid-row:3;margin-bottom:16px}
+  #walletMainView>#walletCards{grid-column:1;grid-row:4;width:100%;min-width:0;margin:0 0 9px}
+  #walletMainView>#walletCarouselPosition{grid-column:1;grid-row:5;margin-bottom:8px}
+  #walletMainView>#walletTransactionsPanel{grid-column:2;grid-row:3/6;min-width:0;min-height:320px;margin:0;border:1px solid var(--line);border-radius:20px;background:var(--card);padding:24px}
+  #walletMainView>.wallet-disclaimer{grid-column:1;grid-row:6;padding-top:3px}
+  #walletCards.wallet-card-carousel>.wallet-bank-card-compact{min-height:282px;padding:27px}
+  #walletCards.wallet-card-carousel>.wallet-bank-card-compact .wallet-issuer{font-size:calc(24px * var(--fs-scale))}
+  #walletCards.wallet-card-carousel>.wallet-bank-card-compact .wallet-bank-bottom strong{font-size:calc(28px * var(--fs-scale))}
 }
-@media (min-width:1200px){
-  #walletMainView{column-gap:34px;}
-}
+@media (min-width:1200px){#walletMainView{column-gap:38px}}
