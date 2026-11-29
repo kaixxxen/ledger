@@ -4474,21 +4474,49 @@ body.ledger-drive-picker-open #routeTicketOverlay{
 
 /* Ledger v140 — Premium Cards desktop layout. No redundant total-due tile. */
 @media (min-width:900px) and (max-width:1099px){
-  #page-expenses{max-width:800px;margin-inline:auto}
-  #walletCards.wallet-card-carousel{max-width:660px}
+  /* Compact desktop windows retain a centered, readable single column. */
+  #page-expenses{width:100%;max-width:760px;margin-inline:auto}
+  #walletCards.wallet-card-carousel{max-width:560px}
+  #walletTransactionsPanel{max-width:760px}
 }
 @media (min-width:1100px){
+  /* One aligned workspace: the first card and Transactions start together. */
   #page-expenses{width:100%;max-width:1180px;margin-inline:auto}
-  #walletMainView{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);column-gap:32px;align-items:start;min-width:0}
-  #walletMainView>.cards-page-heading{grid-column:1/-1;grid-row:1;margin-bottom:24px}
-  #walletMainView>#walletCards{grid-column:1;grid-row:2;width:100%;min-width:0;margin:0 0 9px}
-  #walletMainView>#walletCarouselPosition{grid-column:1;grid-row:3;margin-bottom:8px}
-  #walletMainView>#walletTransactionsPanel{grid-column:2;grid-row:2/4;min-width:0;min-height:320px;margin:0;border:1px solid var(--line);border-radius:20px;background:var(--card);padding:24px}
-  #walletCards.wallet-card-carousel>.wallet-bank-card-compact{min-height:0;padding:clamp(20px, 4.4%, 27px)}
-  #walletCards.wallet-card-carousel>.wallet-bank-card-compact .wallet-issuer{font-size:calc(24px * var(--fs-scale))}
-  #walletCards.wallet-card-carousel>.wallet-bank-card-compact .wallet-bank-bottom strong{font-size:calc(28px * var(--fs-scale))}
+  #walletMainView{
+    display:grid;
+    grid-template-columns:minmax(0,490px) minmax(0,1fr);
+    grid-template-rows:auto auto auto;
+    gap:0 28px;
+    align-items:start;
+    justify-content:stretch;
+    min-width:0;
+  }
+  #walletMainView>.cards-page-heading{grid-column:1/-1;grid-row:1;margin:0 0 24px}
+  #walletMainView>#walletCards{
+    grid-column:1;grid-row:2;
+    width:100%;min-width:0;max-width:none;
+    margin:0;
+    align-self:start;
+  }
+  #walletMainView>#walletCarouselPosition{grid-column:1;grid-row:3;margin:4px 0 0;align-self:start}
+  #walletMainView>#walletTransactionsPanel{
+    grid-column:2;grid-row:2/4;
+    min-width:0;min-height:0;
+    margin:0;
+    align-self:start;
+    border:1px solid var(--line);
+    border-radius:20px;
+    background:var(--card);
+    padding:22px 24px;
+  }
+  #walletCards.wallet-card-carousel>.wallet-bank-card-compact{min-height:0;padding:clamp(17px, 4%, 22px)}
+  #walletCards.wallet-card-carousel>.wallet-bank-card-compact .wallet-issuer{font-size:calc(22px * var(--fs-scale))}
+  #walletCards.wallet-card-carousel>.wallet-bank-card-compact .wallet-bank-bottom strong{font-size:calc(25px * var(--fs-scale))}
 }
-@media (min-width:1200px){#walletMainView{column-gap:38px}}
+@media (min-width:1500px){
+  /* Cap the card to a realistic on-screen size instead of scaling with the monitor. */
+  #walletMainView{grid-template-columns:minmax(0,490px) minmax(0,1fr);column-gap:34px}
+}
 
 /* v142 — Card colors, pinned/reordered wallet, and concise Cards heading */
 #page-expenses .cards-page-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}

@@ -1,11 +1,15 @@
-# Ledger v143 — Compact Credit Cards
+Ledger v144 — Cards layout alignment (baseline v143)
 
-Based on Ledger v142. The credit card face is slightly shorter (aspect ratio 1.68:1 rather than 1.586:1), and the redundant card-identification text directly under the Transactions heading is removed. The card number, due date and amount remain on the card face.
+CHANGED
+- styles.css: replaced the existing Cards desktop grid rules with an aligned, width-limited two-column layout.
+- sw.js: cache version bumped to v144.
 
-## GitHub files
+UNCHANGED
+- app.js, index.html, all authentication and wallet data/transaction code.
+- Mobile horizontal carousel, selected-card switching, Add Expense, pin/reorder/hold menu.
 
-Replace `index.html`, `styles.css`, and `sw.js`. `app.js` is included, unchanged from v142. Keep your own configuration and asset files.
+REPLACE ON GITHUB: styles.css and sw.js only.
+Do not replace config.js or google-picker-config.js.
 
-## Verification
-
-Browser layout and interaction checks use local sample card data, not a connected Google/Supabase account.
+PREVIEWS: preview_dark_desktop_1440.png, preview_light_desktop_1440.png, preview_dark_mobile_390.png, preview_light_mobile_390.png.
+Screenshots use sample data, not your live account.

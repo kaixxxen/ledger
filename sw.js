@@ -1,4 +1,4 @@
-const CACHE='ledger-v143-wallet-compact';
+const CACHE='ledger-v144-wallet-responsive-alignment';
 const SHELL = [
   'index.html', 'styles.css', 'app.js', 'config.js', 'google-picker-config.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'
