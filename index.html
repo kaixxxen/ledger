@@ -30,19 +30,24 @@
       var s = localStorage.getItem('ledger.fontScale');
       if (['1', '1.1', '1.2', '1.35'].indexOf(s) > -1) d.style.setProperty('--fs-scale', s);
     } catch (e) {}
-    // Use one geometric sans everywhere. Keep data-os for existing iOS layout rules.
+    // Apple's SF Pro is supplied by Apple platforms. Inter closely matches
+    // the visual metrics on Android/Windows without shipping restricted fonts.
     var ua = navigator.userAgent || '';
     var platform = navigator.platform || '';
     var ios = /iPhone|iPad|iPod/i.test(ua) || (/^Mac/i.test(platform) && navigator.maxTouchPoints > 1);
+    var apple = ios || /Macintosh|Mac OS X/i.test(ua) || /^Mac/i.test(platform);
     if (ios) d.setAttribute('data-os', 'ios');
-    var preconnect = document.createElement('link');
-    preconnect.rel = 'preconnect';
-    preconnect.href = 'https://fonts.googleapis.com';
-    document.head.appendChild(preconnect);
-    var fontLink = document.createElement('link');
-    fontLink.rel = 'stylesheet';
-    fontLink.href = 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap';
-    document.head.appendChild(fontLink);
+    if (apple) d.setAttribute('data-apple-font', 'true');
+    else {
+      var preconnect = document.createElement('link');
+      preconnect.rel = 'preconnect';
+      preconnect.href = 'https://fonts.googleapis.com';
+      document.head.appendChild(preconnect);
+      var fontLink = document.createElement('link');
+      fontLink.rel = 'stylesheet';
+      fontLink.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap';
+      document.head.appendChild(fontLink);
+    }
   })();
 </script>
 <link rel="stylesheet" href="styles.css">
@@ -143,25 +148,23 @@
   <!-- CARDS PAGE: manual dues replace transaction logging. Old ledger records are retained in storage. -->
   <section class="page" id="page-expenses" hidden>
     <div id="walletMainView">
-    <header class="top cards-page-heading"><h1>Cards</h1><button type="button" class="cards-add-head" id="walletAddCard" aria-label="Add credit card">+ Add Card</button></header>
-    <p class="cards-page-caption">Your cards and their upcoming payments, all in one place.</p>
-    <section class="wallet-overview" aria-label="Total amount due">
-      <span>Total due</span><strong id="walletTotalDue">₱0</strong>
-      <div class="wallet-overview-meta"><span id="walletCardCount">0 cards</span><span id="walletNextDue">No upcoming payments</span></div>
-    </section>
-    <div class="wallet-toolbar"><h2>My cards</h2><span id="walletCount" class="fine"></span></div>
-    <div id="walletCards" class="wallet-card-list" aria-live="polite"></div>
-    <p class="wallet-disclaimer">Tap a card to view and manage its expenses. Hold a card for options.</p>
-    </div>
-    <div id="walletDetailView" class="wallet-detail-view" hidden>
-      <header class="top wallet-detail-top">
-        <button type="button" id="walletBack" class="icon back-btn" aria-label="Back to cards">
-          <svg viewBox="0 0 24 24" class="ui-center-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-        </button>
-        <h1 id="walletDetailHeading">Card details</h1>
-        <button type="button" id="walletDetailMenu" class="wallet-detail-menu" aria-label="Card options">•••</button>
-      </header>
-      <div id="walletDetailContent"></div>
+      <header class="top cards-page-heading"><h1>Cards</h1><button type="button" class="cards-add-head" id="walletAddCard" aria-label="Add credit card">+ Add Card</button></header>
+      <p class="cards-page-caption">Your credit cards and their upcoming payments.</p>
+      <section class="wallet-overview" aria-label="Total amount due">
+        <span>Total due across cards</span><strong id="walletTotalDue">₱0</strong>
+        <div class="wallet-overview-meta"><span id="walletCardCount">0 cards</span><span id="walletNextDue">No upcoming payments</span></div>
+      </section>
+      <div class="wallet-toolbar"><h2>My cards</h2><span id="walletCount" class="fine"></span></div>
+      <div id="walletCards" class="wallet-card-list wallet-card-carousel" role="region" aria-label="Swipe between credit cards" aria-live="off" tabindex="0"></div>
+      <div id="walletCarouselPosition" class="wallet-carousel-position" aria-live="polite"></div>
+      <section class="wallet-transactions-panel" id="walletTransactionsPanel" aria-label="Selected card transactions">
+        <header class="wallet-transactions-header">
+          <div class="wallet-transactions-heading"><h2 id="walletDetailHeading">Transactions</h2><p id="walletSelectedLabel" class="fine"></p></div>
+          <button type="button" id="walletDetailMenu" class="wallet-detail-menu" aria-label="Selected card options">•••</button>
+        </header>
+        <div id="walletDetailContent"></div>
+      </section>
+      <p class="wallet-disclaimer">Swipe cards to switch transactions. Hold a card for edit or delete options.</p>
     </div>
   </section>
 
@@ -480,7 +483,7 @@
       <summary class="settings-fold-head"><span class="settings-fold-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></span><span class="settings-fold-label"><strong>Profile</strong><small>Your ID, name and currency</small></span><span class="settings-fold-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></summary>
       <div class="settings-fold-body">
     <div class="card group">
-      <div class="srow">
+      <div class="srow ledger-id-setting-row">
         <span class="k">Your Ledger ID</span>
         <span class="v"><code id="displayUserCode" class="clickable-code" title="Tap to copy your Ledger ID">—</code></span>
       </div>
@@ -499,10 +502,6 @@
             <option value="€">€ Euro</option>
           </select>
         </div>
-      </div>
-      <div class="srow">
-        <label class="k" for="setBudget">Monthly budget</label>
-        <input class="mini-in" id="setBudget" type="number" inputmode="decimal" min="0" step="1" placeholder="None">
       </div>
     </div>
       </div>

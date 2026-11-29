@@ -205,6 +205,7 @@ function blank() {
     journeys: [],
     fixedTx: [],
     budget: 0,
+    uiPrefs: null, // account-scoped pins, manual orders, sorting, and appearance settings
     cur: '₱',
     updated: 0
   };
@@ -347,6 +348,19 @@ function normalize(raw) {
     }))
   }));
 
+  // Never let the private account snapshot reference mutable external objects.
+  const prefs = s.uiPrefs && typeof s.uiPrefs === 'object' && !Array.isArray(s.uiPrefs) ? s.uiPrefs : null;
+  s.uiPrefs = prefs ? {
+    billPins: Array.isArray(prefs.billPins) ? [...new Set(prefs.billPins.map(String))] : [],
+    billOrder: Array.isArray(prefs.billOrder) ? [...new Set(prefs.billOrder.map(String))] : [],
+    billSort: ['manual','az','za','newest'].includes(prefs.billSort) ? prefs.billSort : 'manual',
+    routePins: Array.isArray(prefs.routePins) ? [...new Set(prefs.routePins.map(String))] : [],
+    routeOrder: Array.isArray(prefs.routeOrder) ? [...new Set(prefs.routeOrder.map(String))] : [],
+    routeSort: ['manual','az','za','date','newest'].includes(prefs.routeSort) ? prefs.routeSort : 'manual',
+    theme: ['system','light','dark'].includes(prefs.theme) ? prefs.theme : 'dark',
+    accent: ['graphite','lavender','sage','rose','peach','mist'].includes(prefs.accent) ? prefs.accent : 'graphite',
+    fontScale: ['1','1.1','1.2','1.35'].includes(prefs.fontScale) ? prefs.fontScale : '1'
+  } : null;
   s.budget = Number(s.budget) > 0 ? Number(s.budget) : 0;
   s.cur = String(s.cur || '₱').slice(0, 4);
   s.updated = Number(s.updated) || 0;
@@ -1325,12 +1339,12 @@ function readStringArray(key) {
   try { const ids=JSON.parse(lsGet(key)||'[]'); return Array.isArray(ids) ? [...new Set(ids.map(String))] : []; }
   catch { return []; }
 }
-const pinnedBillIds = () => readStringArray(pinnedBillKey());
-const billSortMode = () => lsGet(billSortKey()) || 'manual';
+const pinnedBillIds = () => getStoredPref('billPins',pinnedBillKey(),true);
+const billSortMode = () => getStoredPref('billSort',billSortKey());
 function toggleBillPin(id) {
   const ids=new Set(pinnedBillIds()), wasPinned=ids.has(String(id));
   if(wasPinned) ids.delete(String(id)); else ids.add(String(id));
-  lsSet(pinnedBillKey(),JSON.stringify([...ids]));
+  setStoredPref('billPins',[...ids],pinnedBillKey());
   // Keep new pins ordered without disturbing the order of other groups.
   renderBillList(); toast(wasPinned?'Bill unpinned':'Bill pinned to the top');
 }
@@ -1342,7 +1356,7 @@ function orderedBillSection(groups) {
     const da=Date.parse(a.createdAt||'')||0, db=Date.parse(b.createdAt||'')||0;
     return db-da; // Old records without timestamps retain their original relative order.
   });
-  const saved=readStringArray(billOrderKey());
+  const saved=getStoredPref('billOrder',billOrderKey(),true);
   const index=new Map(saved.map((id,i)=>[id,i]));
   return groups.sort((a,b)=>{
     const ia=index.has(String(a.id))?index.get(String(a.id)):1e9;
@@ -1361,7 +1375,7 @@ function reorderedBill(id, targetId) {
   const from=ids.indexOf(id), to=ids.indexOf(targetId);
   if(from<0||to<0) return;
   ids.splice(from,1); ids.splice(to,0,id);
-  lsSet(billOrderKey(),JSON.stringify(ids)); lsSet(billSortKey(),'manual');
+  setStoredPref('billOrder',ids,billOrderKey()); setStoredPref('billSort','manual',billSortKey());
   if($('billSortSelect')) $('billSortSelect').value='manual';
   renderBillList();
 }
@@ -2242,6 +2256,41 @@ function walletNetwork(network) {
 }
 let selectedWalletCardId = null;
 let walletIgnoreNextClick = false;
+let walletCarouselScrollTimer = null;
+let walletCarouselProgrammatic = false;
+function walletCarouselCards(){ return [...document.querySelectorAll('#walletCards .wallet-bank-card-compact')]; }
+function walletSetActiveCard(id, move=true){
+  if(!id || !state.cards.some(c=>c.id===id))return;
+  const changed=selectedWalletCardId!==id;
+  selectedWalletCardId=id;
+  const els=walletCarouselCards();
+  els.forEach(el=>{
+    const active=el.dataset.cardId===id;
+    el.classList.toggle('is-active',active);
+    el.setAttribute('aria-current',active?'true':'false');
+    el.tabIndex=active?0:-1;
+  });
+  const pos=els.findIndex(el=>el.dataset.cardId===id);
+  const place=$('walletCarouselPosition');
+  if(place)place.innerHTML=els.length>1?els.map((el,i)=>`<button type="button" class="wallet-position-dot${i===pos?' is-active':''}" data-wallet-position="${i}" aria-label="Show card ${i+1} of ${els.length}" aria-pressed="${i===pos}"></button>`).join(''):'';
+  if(changed)renderWalletDetail();
+  if(move && pos>=0){
+    const target=els[pos], scroller=$('walletCards');
+    if(scroller){
+      const left=target.offsetLeft-els[0].offsetLeft;
+      scroller.scrollTo({left,behavior:'smooth'});
+    }
+  }
+}
+function walletCardNearestToScroll(){
+  const scroller=$('walletCards'), els=walletCarouselCards();
+  if(!scroller||!els.length)return;
+  const x=scroller.scrollLeft;
+  const base=els[0].offsetLeft;
+  const nearest=els.reduce((best,el)=>Math.abs((el.offsetLeft-base)-x)<Math.abs((best.offsetLeft-base)-x)?el:best,els[0]);
+  walletSetActiveCard(nearest.dataset.cardId,false);
+}
+
 function walletCardMarkup(c, index) {
   const [primary,secondary]=walletPalette(c);
   const light=true;
@@ -2268,48 +2317,37 @@ function walletCardActions(card) {
   ]);
 }
 function walletDetailMarkup(card) {
-  const [primary,secondary]=walletPalette(card);
-  const light=true;
   const s=computeCardStatus(card);
   const entries=(card.walletExpenses||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  const dueText=isIsoDate(card.manualDueDate)?fmtLong(new Date(card.manualDueDate+'T00:00:00')):'Set due date';
-  return `<div class="wallet-detail-hero wallet-bank-card${light?' wallet-light-card':''}"
-    style="--wallet-issuer:${primary};--wallet-issuer-dark:${secondary}">
-    <div class="wallet-bank-top"><div class="wallet-bank-title"><span class="wallet-issuer">${esc(card.bank)}</span><small>${esc(card.name)}</small></div>${walletNetwork(card.network)}</div>
-    <div class="wallet-bank-middle"><span>${card.last4?'•••• '+esc(card.last4):'Credit card'}</span><span>${s.paid?'Paid':'Due '+esc(dueText)}</span></div>
-    <div class="wallet-bank-bottom"><div><small>Total due</small><strong>${money(s.currentDueSpent)}</strong></div></div>
+  return `<div class="wallet-selected-summary">
+    <div><small>Selected card · ${esc(card.network||'Credit')}</small><strong>${money(s.currentDueSpent)}</strong></div>
+    <span class="wallet-selected-due">${s.paid?'Paid':'Due '+esc(isIsoDate(card.manualDueDate)?fmtShort(new Date(card.manualDueDate+'T00:00:00')):'date not set')}</span>
   </div>
   <div class="wallet-detail-actions">
     <button type="button" class="wallet-detail-primary" data-wallet-detail-action="add-expense">+ Add expense</button>
     <button type="button" class="wallet-detail-secondary" data-wallet-detail-action="paid">${s.paid?'Payment details':'Mark paid'}</button>
   </div>
-  <div class="wallet-detail-list-title"><h2>Expenses</h2><span>${entries.length} ${entries.length===1?'entry':'entries'}</span></div>
+  <div class="wallet-detail-list-title"><h2>Transactions</h2><span>${entries.length} ${entries.length===1?'entry':'entries'}</span></div>
   <div class="wallet-detail-expenses">${entries.length?entries.map(x=>`<div class="wallet-detail-expense-row">
     <div><strong>${esc(x.title)}</strong><small>${esc(x.date)}</small></div>
     <span>${money(x.amount)}</span>
     <button type="button" data-wallet-detail-action="delete-expense" data-expense-id="${esc(x.id)}" aria-label="Delete ${esc(x.title)}">×</button>
-  </div>`).join(''):'<p class="wallet-detail-empty">No expenses yet. Add one to start tracking this card.</p>'}</div>`;
+  </div>`).join(''):'<p class="wallet-detail-empty">No transactions for this card yet.</p>'}</div>`;
 }
 function openWalletDetail(id){
-  const card=state.cards.find(c=>c.id===id);
-  if(!card)return;
-  selectedWalletCardId=id;
-  if($('walletMainView'))$('walletMainView').hidden=true;
-  if($('walletDetailView'))$('walletDetailView').hidden=false;
-  renderWalletDetail();
-  try{window.scrollTo(0,0);}catch{}
+  walletSetActiveCard(id,true);
 }
 function closeWalletDetail(){
+  // The shared transaction panel remains on the Cards page; only reset its selection.
   selectedWalletCardId=null;
-  if($('walletDetailView'))$('walletDetailView').hidden=true;
-  if($('walletMainView'))$('walletMainView').hidden=false;
-  try{window.scrollTo(0,0);}catch{}
 }
 function renderWalletDetail(){
-  if(!selectedWalletCardId)return;
+  const panel=$('walletTransactionsPanel');
   const card=state.cards.find(c=>c.id===selectedWalletCardId);
-  if(!card){closeWalletDetail();return;}
-  if($('walletDetailHeading'))$('walletDetailHeading').textContent=card.name||'Card details';
+  if(panel)panel.hidden=!card;
+  if(!card){if($('walletDetailContent'))$('walletDetailContent').innerHTML='';return;}
+  if($('walletDetailHeading'))$('walletDetailHeading').textContent='Transactions';
+  if($('walletSelectedLabel'))$('walletSelectedLabel').textContent=`${card.bank} · ${card.name}${card.last4?' · •••• '+card.last4:''}`;
   if($('walletDetailContent'))$('walletDetailContent').innerHTML=walletDetailMarkup(card);
 }
 function armWalletCardLongPress(){
@@ -2356,10 +2394,18 @@ function renderWalletCards() {
   if($('walletCount'))$('walletCount').textContent=`${all.length} saved`;
   const upcoming=openCards.filter(c=>isIsoDate(c.manualDueDate)).sort((a,b)=>a.daysLeft-b.daysLeft)[0];
   if($('walletNextDue'))$('walletNextDue').textContent=upcoming?`Next: ${esc(upcoming.bank)} · ${fmtShort(upcoming.dueDate)}`:'No upcoming payments';
-  if($('walletCards')) $('walletCards').innerHTML=sorted.length?sorted.map(walletCardMarkup).join(''):
+  if($('walletCards'))$('walletCards').innerHTML=sorted.length?sorted.map(walletCardMarkup).join(''):
     '<div class="wallet-empty"><strong>No credit cards yet</strong><span>Add a card to track its due amount and expenses.</span><button class="primary" type="button" id="walletEmptyAdd">Add your first card</button></div>';
+  if(!sorted.some(c=>c.id===selectedWalletCardId))selectedWalletCardId=sorted[0]?.id||null;
   armWalletCardLongPress();
+  walletSetActiveCard(selectedWalletCardId,false);
   renderWalletDetail();
+  const cards=walletCarouselCards();
+  if(cards.length){
+    const active=cards.find(c=>c.dataset.cardId===selectedWalletCardId)||cards[0];
+    const scroller=$('walletCards');
+    if(scroller)scroller.scrollLeft=active.offsetLeft-cards[0].offsetLeft;
+  }
 }
 
 function renderSettings() {
@@ -2404,7 +2450,6 @@ function renderSettings() {
   $$('#fontSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === fs));
   if ($('setNickname') && document.activeElement !== $('setNickname')) $('setNickname').value = state.nickname || '';
   if ($('setCur') && document.activeElement !== $('setCur')) $('setCur').value = state.cur;
-  if ($('setBudget') && document.activeElement !== $('setBudget')) $('setBudget').value = state.budget || '';
 }
 
 const THEMES = ['system', 'light', 'dark'];
@@ -2470,6 +2515,7 @@ function ledgerSnapshot() {
 }
 
 let pushTimer = null, pushing = false, pushAgain = false;
+let accountSyncTimer = null;
 function schedulePush(ms) { clearTimeout(pushTimer); pushTimer = setTimeout(push, ms == null ? 800 : ms); }
 
 async function push() {
@@ -2505,7 +2551,7 @@ async function pull() {
         const keepShared = (state.billGroups || []).filter(g => g.shared);
         state = remote;
         state.billGroups = (remote.billGroups || []).filter(g => !g.shared).concat(keepShared);
-        cacheWrite(); renderAll();
+        cacheWrite(); applySyncedAppearance(); renderAll();
       }
     }
     if (!pushing && !isDirty()) setSync('Synced');
@@ -2514,9 +2560,60 @@ async function pull() {
   }
 }
 
+
+// v137: The private ledger_data row now carries personal view preferences.
+// Existing localStorage values migrate once for the signed-in account. New devices
+// use the cloud snapshot instead of overriding it with their device defaults.
+function migratePersonalPrefs() {
+  if (state.uiPrefs) { applySyncedAppearance(); return; }
+  const account = mode === 'cloud' && user ? user.id : 'local';
+  const readIds = key => {
+    try { const v=JSON.parse(lsGet(key)||'[]'); return Array.isArray(v)?[...new Set(v.map(String))]:[]; }
+    catch { return []; }
+  };
+  const pref={
+    billPins:readIds('ledger.pinnedBills.'+account),
+    billOrder:readIds('ledger.billOrder.'+account),
+    billSort:lsGet('ledger.billSort.'+account)||'manual',
+    routePins:readIds('ledger.route.pins.'+account),
+    routeOrder:readIds('ledger.route.order.'+account),
+    routeSort:lsGet('ledger.route.sort.'+account)||'manual',
+    theme:lsGet('ledger.theme')||'dark',
+    accent:lsGet('ledger.accent')||'graphite',
+    fontScale:lsGet('ledger.fontScale')||'1'
+  };
+  state.uiPrefs=normalize({uiPrefs:pref}).uiPrefs;
+  save();
+  applySyncedAppearance();
+}
+function applySyncedAppearance() {
+  if (!state.uiPrefs) return;
+  const p=state.uiPrefs;
+  lsSet('ledger.theme',p.theme);lsSet('ledger.accent',p.accent);lsSet('ledger.fontScale',p.fontScale);
+  applyTheme(p.theme);applyAccent(p.accent);applyFontScale(p.fontScale);
+}
+function getStoredPref(which, fallbackKey, isArray=false) {
+  if (state.uiPrefs) return isArray ? (state.uiPrefs[which]||[]).slice() : (state.uiPrefs[which]||'manual');
+  return isArray ? readStringArray(fallbackKey) : (lsGet(fallbackKey)||'manual');
+}
+function setStoredPref(which, value, legacyKey) {
+  // In the account or local snapshot, every change now triggers the same save/push
+  // as a bill edit; the separate legacy key is kept for one-version rollback.
+  if (!state.uiPrefs) migratePersonalPrefs();
+  state.uiPrefs[which] = Array.isArray(value) ? [...new Set(value.map(String))] : String(value);
+  lsSet(legacyKey,Array.isArray(value) ? JSON.stringify(value) : String(value));
+  save();
+}
+function saveAccountAppearance(which,value) {
+  if(!state.uiPrefs)migratePersonalPrefs();
+  state.uiPrefs[which]=value;
+  save();
+}
+
 function enterLocal() {
   mode = 'local'; user = null; lsSet('ledger.mode', 'local');
   state = readStore(KEY) || blank();
+  migratePersonalPrefs();
   showApp();
 }
 
@@ -2530,6 +2627,7 @@ async function enterCloud(u) {
   profileTried = !!profile;
   showApp(); setSync('Syncing…');
   await pull();
+  migratePersonalPrefs();
   await loadProfile();
   await loadSharedBills();
   await loadSharedJourneys();
@@ -2544,9 +2642,14 @@ async function enterCloud(u) {
     }
   },30000);
   startSharedSync();
+  clearInterval(accountSyncTimer);
+  accountSyncTimer=setInterval(()=>{
+    if(mode==='cloud'&&!document.hidden&&!isDirty()&&!pushing)pull();
+  },30000);
 }
 
 async function signOut() {
+  clearInterval(accountSyncTimer);accountSyncTimer=null;
   if (mode === 'cloud' && isDirty()) {
     await push();
     if (isDirty() && !confirm('Unsynced changes exist. Sign out anyway?')) return;
@@ -2846,7 +2949,7 @@ function bind() {
 
   if ($('billSortSelect')) {
     $('billSortSelect').value=billSortMode();
-    $('billSortSelect').addEventListener('change', e=>{lsSet(billSortKey(),e.target.value);renderBillList();});
+    $('billSortSelect').addEventListener('change', e=>{setStoredPref('billSort',e.target.value,billSortKey());renderBillList();});
   }
   initEmojiPickerPopover();
   initModalAnimations();
@@ -2935,6 +3038,7 @@ function bind() {
   });
 
   document.addEventListener('visibilitychange', () => {
+    if(!document.hidden&&mode==='cloud'&&!isDirty()&&!pushing)pull();
     if (!document.hidden && mode === 'cloud') loadSharedBills();
   });
   window.addEventListener('online', () => { if (mode === 'cloud') { schedulePush(0); loadSharedBills(); } });
@@ -3560,7 +3664,18 @@ function bind() {
     const el=e.target.closest('.wallet-bank-card-compact');
     if(el&&(e.key==='Enter'||e.key===' ')) {e.preventDefault();openWalletDetail(el.dataset.cardId);}
   });
-  on('walletBack','click',closeWalletDetail);
+  // Card carousel: a horizontal swipe selects the nearest card and refreshes
+  // the single transaction panel below it (no separate subpage).
+  on('walletCards','scroll',()=>{
+    if(walletCarouselScrollTimer)clearTimeout(walletCarouselScrollTimer);
+    walletCarouselScrollTimer=setTimeout(walletCardNearestToScroll,65);
+  });
+  on('walletCarouselPosition','click',e=>{
+    const dot=e.target.closest('[data-wallet-position]');if(!dot)return;
+    const card=walletCarouselCards()[Number(dot.dataset.walletPosition)];
+    if(card)walletSetActiveCard(card.dataset.cardId,true);
+  });
+
   on('walletDetailMenu','click',()=>walletCardActions(state.cards.find(c=>c.id===selectedWalletCardId)));
   on('walletDetailContent','click',e=>{
     const el=e.target.closest('[data-wallet-detail-action]');if(!el)return;
@@ -3600,16 +3715,16 @@ function bind() {
     if (delBtn) deleteCard(delBtn.dataset.id);
   });
 
-  on('accentPicker', 'click', e => { const btn=e.target.closest('button[data-accent-choice]'); if (!btn) return; const v=btn.dataset.accentChoice; lsSet('ledger.accent',v); applyAccent(v); });
+  on('accentPicker', 'click', e => { const btn=e.target.closest('button[data-accent-choice]'); if (!btn) return; const v=btn.dataset.accentChoice; lsSet('ledger.accent',v); applyAccent(v); saveAccountAppearance('accent',v); });
 
   on('fontSeg', 'click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    lsSet('ledger.fontScale', b.dataset.v); applyFontScale(b.dataset.v);
+    lsSet('ledger.fontScale', b.dataset.v); applyFontScale(b.dataset.v); saveAccountAppearance('fontScale',b.dataset.v);
   });
 
   on('themeSeg', 'click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    lsSet('ledger.theme', b.dataset.v); applyTheme(b.dataset.v);
+    lsSet('ledger.theme', b.dataset.v); applyTheme(b.dataset.v); saveAccountAppearance('theme',b.dataset.v);
   });
 
   on('btnShareLedger', 'click', async () => {
@@ -3630,10 +3745,6 @@ function bind() {
   on('setCur', 'change', () => {
     const v = $('setCur').value.trim();
     if (v) { state.cur = v.slice(0, 4); save(); renderAll(); }
-  });
-  on('setBudget', 'change', () => {
-    const n = parseFloat($('setBudget').value);
-    state.budget = n > 0 ? n : 0; save(); renderAll();
   });
 
   if ($('csv')) $('csv').onclick = exportCsv;
@@ -4323,22 +4434,22 @@ async function sendRouteInvitations(j){
 
 // Route list preferences use the same account-specific, device-local model as Bill Splitter.
 const routePrefsKey = part => 'ledger.route.'+part+'.'+(mode==='cloud'&&user?user.id:'local');
-const routePinnedIds = () => readStringArray(routePrefsKey('pins'));
-const routeSortMode = () => lsGet(routePrefsKey('sort'))||'manual';
+const routePinnedIds = () => getStoredPref('routePins',routePrefsKey('pins'),true);
+const routeSortMode = () => getStoredPref('routeSort',routePrefsKey('sort'));
 function routeOrdered(items){
   const how=routeSortMode(), xs=items.slice();
   if(how==='az')return xs.sort((a,b)=>a.title.localeCompare(b.title));
   if(how==='za')return xs.sort((a,b)=>b.title.localeCompare(a.title));
   if(how==='date')return xs.sort((a,b)=>(a.startDate||'9999').localeCompare(b.startDate||'9999'));
   if(how==='newest')return xs.sort((a,b)=>(Date.parse(b.createdAt||'')||0)-(Date.parse(a.createdAt||'')||0));
-  const order=readStringArray(routePrefsKey('order'));
+  const order=getStoredPref('routeOrder',routePrefsKey('order'),true);
   const pos=new Map(order.map((id,i)=>[id,i]));
   return xs.sort((a,b)=>(pos.get(String(a.id))??1e9)-(pos.get(String(b.id))??1e9));
 }
 function toggleRoutePin(id){
   const pins=new Set(routePinnedIds()),key=String(id),was=pins.has(key);
   if(was)pins.delete(key);else pins.add(key);
-  lsSet(routePrefsKey('pins'),JSON.stringify([...pins]));
+  setStoredPref('routePins',[...pins],routePrefsKey('pins'));
   renderJourneys();toast(was?'Route unpinned':'Route pinned to top');
 }
 function moveRoute(id,targetId){
@@ -4348,7 +4459,7 @@ function moveRoute(id,targetId){
   const ids=ordered.map(j=>String(j.id)),from=ids.indexOf(id),to=ids.indexOf(targetId);
   if(from<0||to<0||from===to)return;
   ids.splice(from,1);ids.splice(to,0,id);
-  lsSet(routePrefsKey('order'),JSON.stringify(ids));lsSet(routePrefsKey('sort'),'manual');
+  setStoredPref('routeOrder',ids,routePrefsKey('order'));setStoredPref('routeSort','manual',routePrefsKey('sort'));
   if($('routeSortSelect'))$('routeSortSelect').value='manual';
   renderJourneys();
 }
@@ -5246,7 +5357,7 @@ function initJourneys(){
   $('routeParticipantChips')?.addEventListener('click',e=>{const b=e.target.closest('[data-remove-route-person]');if(!b)return;routeTravelerDraft.splice(Number(b.dataset.removeRoutePerson),1);routeTravelerChips();});
   $('routeArchiveOpen')?.addEventListener('click',openRouteArchives);
   $('routeArchiveBack')?.addEventListener('click',()=>{routeArchiveView=false;renderJourneys();});
-  $('routeSortSelect')?.addEventListener('change',e=>{lsSet(routePrefsKey('sort'),e.target.value);renderJourneys();});
+  $('routeSortSelect')?.addEventListener('change',e=>{setStoredPref('routeSort',e.target.value,routePrefsKey('sort'));renderJourneys();});
   $('routeArchivedList')?.addEventListener('click',async e=>{const restore=e.target.closest('[data-restore-route]'),del=e.target.closest('[data-delete-archived-route]'),row=e.target.closest('[data-archived-route]');if(!row)return;const j=journeyById(row.dataset.archivedRoute);if(!j)return;if(restore){await setRouteArchived(j,false);return;}if(del){await deleteJourney(j);return;}routeArchiveView=false;activeJourneyId=j.id;renderJourneys();await loadJourneyExtras(j);renderJourneys();});
   $('routeEditorOverlay')?.addEventListener('click',e=>{if(e.target.id==='routeEditorOverlay')closeRouteOverlays();});
   $('routeOptionsOverlay')?.addEventListener('click',e=>{if(e.target.id==='routeOptionsOverlay')closeRouteOverlays();});
