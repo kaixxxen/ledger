@@ -5328,3 +5328,46 @@ body .modal-backdrop,body .route-modal-overlay {
   overscroll-behavior:contain;
   -webkit-overflow-scrolling:touch;
 }
+
+
+/* ======================================================================
+   Ledger v159 — print-ready A4 itinerary margins
+   The paper margin belongs to @page (repeats on EVERY page), while the
+   small inner gutter prevents the preview from looking edge-to-edge.
+   Scope only to print: normal itinerary sheets stay unchanged.
+   ====================================================================== */
+@media print {
+  @page {
+    size: A4;
+    margin: 20mm 19mm;
+    background: #ffffff;
+  }
+  html, body {
+    background: #ffffff !important;
+    color: #171717 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body > #routeItineraryPrintSheet,
+  body > #routeItineraryPrintSheet[hidden],
+  #routeItineraryPrintSheet {
+    display: block !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 2mm 2mm !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+  #routeItineraryPrintSheet .route-itinerary-document,
+  #routeItineraryPrintSheet .route-itinerary-doc-days {
+    max-width: 100% !important;
+    background: #ffffff !important;
+  }
+  #routeItineraryPrintSheet .route-itinerary-day,
+  #routeItineraryPrintSheet .route-itinerary-entry {
+    box-sizing: border-box !important;
+    max-width: 100% !important;
+  }
+}

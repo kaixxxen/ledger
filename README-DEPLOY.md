@@ -1,13 +1,15 @@
-# Ledger v158 — Home spacing and modal sizing
+Ledger v159 — Itinerary PDF margins
+Baseline: v158.
 
-Baseline: v157. No database or stored-data changes.
+Replace only styles.css and sw.js in GitHub.
+No app.js or index.html changes; no Supabase SQL.
 
-Replace in GitHub: `styles.css` and `sw.js`. `app.js` is included unchanged.
+PRINT CHANGES
+- Standard A4 page with 20 mm top/bottom and 19 mm left/right CSS page margins on each printed page.
+- Additional 2 mm content inset and white paper background.
+- Applies only when printing the itinerary; app UI remains unchanged.
+- Uses @page margins so later pages have the same margins, not just page one.
 
-Changes:
-- Consistent 16px spacing between Home's main surfaces and matching 18px padding for the payment and itinerary cards.
-- Full-width credit-card payments panel on desktop, matching Upcoming itineraries.
-- Native content height for short modals; tall forms scroll within a 75dvh maximum.
-- Specific scroll handling for the separate Itinerary preview and estimated-cost dialogs.
-
-Reload the published app to refresh the v158 service worker cache.
+Export from Itinerary > Trip itinerary > Print/Save as PDF.
+The browser/OS may apply its own paper size, margins, or headers/footers.
+For the intended layout, use A4 and Default margins; optional browser headers/footers can be disabled.
