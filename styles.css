@@ -4441,8 +4441,8 @@ body.ledger-drive-picker-open #routeTicketOverlay{
 #walletCards.wallet-card-carousel>.wallet-bank-card-compact{
   position:relative;flex:0 0 100%;max-width:100%;min-width:0;
   margin:0 !important;scroll-snap-align:start;
-  aspect-ratio:85.60 / 53.98;height:auto;min-height:0;
-  padding:clamp(15px, 3.8%, 22px);gap:6px;border-radius:19px;
+  aspect-ratio:1.68;height:auto;min-height:0;
+  padding:clamp(14px, 3.5%, 21px);gap:4px;border-radius:19px;
   align-self:flex-start;box-sizing:border-box;
   transition:border-color .15s ease;
   -webkit-touch-callout:none;
@@ -4450,7 +4450,7 @@ body.ledger-drive-picker-open #routeTicketOverlay{
 #walletCards.wallet-card-carousel .wallet-card-physical{padding-top:0;margin-top:0}
 #walletCards.wallet-card-carousel .wallet-bank-middle{margin-top:0}
 #walletCards.wallet-card-carousel .wallet-bank-bottom{margin-top:0}
-#walletCards.wallet-card-carousel .wallet-chip{width:38px;height:28px}
+#walletCards.wallet-card-carousel .wallet-chip{width:35px;height:26px}
 #walletCards.wallet-card-carousel>.wallet-bank-card-compact.is-active{
   border-color:rgba(0,0,0,.19);
 }

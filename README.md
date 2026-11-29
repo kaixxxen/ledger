@@ -1,14 +1,11 @@
-# Ledger v142 — Card preferences and streamlined Cards page
+# Ledger v143 — Compact Credit Cards
 
-Based on v141. Cards page only:
-- Removed the two swipe instructions and My cards subheader.
-- Moved saved-card count beside Cards title.
-- Removed redundant three-dot menu; press and hold or right-click a card for options.
-- Added a color chooser to Add/Edit Card. Existing cards keep their deterministic color unless changed.
-- Added Pin/Unpin and Move earlier/later to the card long-press menu. Pinned cards appear first.
-- Card color, pin status and order are stored in existing card records and included in account sync snapshots.
-- Preserved carousel and selected-card transaction synchronization.
+Based on Ledger v142. The credit card face is slightly shorter (aspect ratio 1.68:1 rather than 1.586:1), and the redundant card-identification text directly under the Transactions heading is removed. The card number, due date and amount remain on the card face.
 
-Replace app.js, index.html, styles.css and sw.js. Do not replace config.js or google-picker-config.js.
+## GitHub files
 
-Local test credentials/cloud sync not available. Keep v141 backup.
+Replace `index.html`, `styles.css`, and `sw.js`. `app.js` is included, unchanged from v142. Keep your own configuration and asset files.
+
+## Verification
+
+Browser layout and interaction checks use local sample card data, not a connected Google/Supabase account.
