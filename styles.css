@@ -5228,3 +5228,103 @@ body [id].route-modal-overlay .route-modal-card {
  font-family:var(--font-ui) !important;font-variant-numeric:normal !important;
  font-feature-settings:normal !important;letter-spacing:normal !important;
 }
+
+/* ======================================================================
+   Ledger v158 — one home rhythm, full-width payments and natural modal size
+   ====================================================================== */
+:root { --ledger-home-section-gap:16px; }
+
+/* Home uses the same gap between each major surface, including the two
+   overview heroes. On desktop grid-gap owns the vertical rhythm. */
+#page-home > .hero,
+#page-home > .stats,
+#page-home > #homeUpcomingItineraries,
+#page-home > .home-cols { margin-bottom:var(--ledger-home-section-gap) !important; }
+#page-home > .home-cols { min-width:0; width:100%; }
+#page-home #cardRemindersSection,
+#page-home #homeUpcomingItineraries { width:100%; min-width:0; box-sizing:border-box; }
+#page-home #cardRemindersSection,
+#page-home #homeUpcomingItineraries { padding:var(--pad) !important; }
+#page-home #cardRemindersSection .card-head,
+#page-home #homeUpcomingItineraries .home-upcoming-title { margin:0 0 10px !important; }
+
+@media (min-width:900px) {
+  /* The retired charts no longer need the old two-column Home layout.
+     Keep credit-card payments as a full-width sibling to Itineraries. */
+  #page-home > .home-cols {
+    grid-column:1 / -1 !important;
+    display:block !important;
+    grid-template-columns:none !important;
+    margin:0 !important;
+  }
+  #page-home > .home-cols > .home-col { display:contents !important; }
+  #page-home .home-cols #cardRemindersSection {
+    display:block;
+    width:100% !important;
+    max-width:100% !important;
+    margin:0 !important;
+  }
+  #page-home > #homeUpcomingItineraries {
+    grid-column:1 / -1 !important;
+    width:100% !important;
+    margin:0 !important;
+  }
+  #page-home > .hero,#page-home > .stats { margin:0 !important; }
+}
+
+/* General edit/create modals: measure content naturally, never grow to a
+   fixed 75% when short. Only their internal content scrolls beyond the cap. */
+body .modal-backdrop > .modal-card,
+body .route-modal-overlay .route-modal-card,
+#app .modal-backdrop > .modal-card,
+#app .route-modal-overlay .route-modal-card {
+  height:auto !important;
+  min-height:0 !important;
+  max-height:75dvh !important;
+  max-width:calc(100vw - 24px) !important;
+  overflow-y:auto !important;
+  overflow-x:hidden !important;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}
+body .modal-backdrop,body .route-modal-overlay {
+  align-items:center !important;
+  justify-content:center !important;
+}
+
+/* The itinerary preview is a custom flex dialog, not a .route-modal-card.
+   Keep the top and bottom controls visible and scroll ONLY the timeline. */
+#routeItinerarySummaryOverlay .route-itinerary-summary-modal {
+  height:auto !important;
+  min-height:0 !important;
+  max-height:75dvh !important;
+  max-width:calc(100vw - 24px) !important;
+  display:flex !important;
+  flex-direction:column !important;
+  overflow:hidden !important;
+  box-sizing:border-box;
+}
+#routeItinerarySummaryOverlay .route-summary-modal-head,
+#routeItinerarySummaryOverlay .route-summary-modal-actions {
+  flex:0 0 auto !important;
+}
+#routeItinerarySummaryOverlay .route-itinerary-summary-body {
+  flex:0 1 auto !important;
+  min-height:0 !important;
+  max-height:100% !important;
+  overflow-y:auto !important;
+  overflow-x:hidden !important;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}
+/* Cost breakdown is also a separately named itinerary dialog. */
+#routeCostSummaryOverlay .route-cost-modal {
+  height:auto !important;
+  min-height:0 !important;
+  max-height:75dvh !important;
+  max-width:calc(100vw - 24px) !important;
+  overflow-y:auto !important;
+  overflow-x:hidden !important;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}

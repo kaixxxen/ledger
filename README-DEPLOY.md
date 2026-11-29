@@ -1,13 +1,13 @@
-Ledger v157 — Home parity, dock icons and numeric typography
+# Ledger v158 — Home spacing and modal sizing
 
-Upload app.js, styles.css, and sw.js to the same GitHub repo paths.
-Do not replace index.html, config.js, or Supabase resources.
+Baseline: v157. No database or stored-data changes.
+
+Replace in GitHub: `styles.css` and `sw.js`. `app.js` is included unchanged.
 
 Changes:
-- Upcoming Itineraries adopts the same heading and payment-card row dimensions as Home credit-card reminders.
-- Dock: Cards uses a bank-card outline; Bills uses a receipt/split-bill outline.
-- Third text-size option (1.2) is the default if no preference was previously saved; user-saved selections remain intact.
-- Monetary and numeric content uses proportional Figtree with normal spacing.
-- Service worker cache key incremented to v157.
+- Consistent 16px spacing between Home's main surfaces and matching 18px padding for the payment and itinerary cards.
+- Full-width credit-card payments panel on desktop, matching Upcoming itineraries.
+- Native content height for short modals; tall forms scroll within a 75dvh maximum.
+- Specific scroll handling for the separate Itinerary preview and estimated-cost dialogs.
 
-No SQL migration. Test navigation and inspect both Home rows in light and dark mode.
+Reload the published app to refresh the v158 service worker cache.
