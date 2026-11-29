@@ -4735,3 +4735,97 @@ body.ledger-drive-picker-open #routeTicketOverlay{
 @media (prefers-reduced-motion:reduce){
   #walletCards.wallet-card-carousel>.wallet-bank-card-compact.wallet-v-card,.wallet-v-card .wv-dim{transition:none}
 }
+
+
+/* =======================================================================
+   Ledger v147 — Consistent page measure and quieter card finishes
+   Uses Bills as the standard for horizontal page width and gutters.
+   No changes to business state, card swiping, or transaction handlers.
+   ======================================================================= */
+
+/* Soft, fine physical-card grain only. Keep issuer patterns faint. */
+#walletCards .wallet-v-card::after {
+  opacity:.085 !important;
+}
+#walletCards .wallet-v-card .wv-pattern { opacity:.24 !important; }
+#walletCards .wallet-v-card .wv-bottom::before { opacity:.26; }
+
+/* Transactions actions: clean solid-color controls, no card textures. */
+#walletTransactionsPanel .wallet-detail-actions .wallet-detail-primary {
+  background:var(--text) !important;
+  color:var(--bg) !important;
+  border:1px solid var(--text) !important;
+  box-shadow:none !important;
+}
+#walletTransactionsPanel .wallet-detail-actions .wallet-detail-secondary {
+  background:var(--card-2) !important;
+  color:var(--text) !important;
+  border:1px solid var(--line) !important;
+  box-shadow:none !important;
+}
+#walletTransactionsPanel .wallet-detail-actions button::before,
+#walletTransactionsPanel .wallet-detail-actions button::after {
+  content:none !important;
+  background:none !important;
+  opacity:0 !important;
+}
+#walletTransactionsPanel .wallet-detail-actions .wd-ico,
+#walletTransactionsPanel .wallet-detail-actions .wallet-detail-secondary .wd-ico {
+  background:transparent !important;
+  color:inherit !important;
+  box-shadow:none !important;
+}
+
+/* A shared width/gutter system for all five page bodies. */
+:root { --ledger-page-measure:760px; --ledger-page-gutter:16px; }
+main .page {
+  width:100%;
+  max-width:var(--ledger-page-measure);
+  min-width:0;
+  margin-inline:auto;
+}
+#page-home,#page-expenses,#page-split,#page-journeys,#page-settings {
+  max-width:var(--ledger-page-measure) !important;
+  width:100% !important;
+  min-width:0;
+  margin-inline:auto;
+}
+#page-expenses .cards-page-heading,
+#page-journeys #routesMainHeader,
+#page-split .top,
+#page-home > .top,
+#page-settings > .top { min-width:0; }
+
+@media(min-width:900px) {
+  main { padding-left:36px; padding-right:36px; }
+  main .page { max-width:var(--ledger-page-measure) !important; }
+  #page-home,#page-expenses,#page-split,#page-journeys,#page-settings {
+    max-width:var(--ledger-page-measure) !important;
+  }
+}
+@media(min-width:1100px) {
+  #page-expenses #walletMainView {
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
+    column-gap:16px !important;
+    width:100%; max-width:100%;
+  }
+  #page-expenses #walletCards.wallet-card-carousel {
+    width:100%; max-width:100%; min-width:0;
+    --cw:min(82%,280px); --cgap:12px;
+  }
+  #page-expenses #walletMainView>#walletTransactionsPanel {
+    width:100%; min-width:0;
+    padding:24px 18px 18px !important;
+  }
+}
+@media(max-width:899px) {
+  #page-expenses #walletMainView, #page-expenses #walletTransactionsPanel {
+    max-width:100%; min-width:0;
+  }
+}
+@media(max-width:600px) {
+  main {padding-left:var(--ledger-page-gutter);padding-right:var(--ledger-page-gutter);}
+  main .page {margin-inline:auto;}
+  /* Preserve side-peeking carousel while keeping body panels on Bills gutters. */
+  #page-expenses #walletMainView>#walletTransactionsPanel {margin-inline:0;}
+}

@@ -696,7 +696,42 @@ function registerCustomCategory(name, type) {
   return clean;
 }
 
+
+// v147: presentation-only section naming. Internal IDs and saved route/bill records are unchanged.
+function applyPageDisplayNames() {
+  const pageLabels = [
+    ['#page-split .top h1', 'Bills'],
+    ['#splitMainView > .top h1', 'Bills'],
+    ['#routesMainHeader h1', 'Itinerary'],
+    ['#page-journeys > .top h1', 'Itinerary']
+  ];
+  pageLabels.forEach(([selector, label]) => {
+    const el = document.querySelector(selector);
+    if (el && /^(Bill Splitter|Bills|Routes|Itinerary)$/i.test(el.textContent.trim())) el.textContent = label;
+  });
+  // Handle alternate header containers from earlier Ledger HTML releases.
+  document.querySelectorAll('#page-split h1, #page-journeys h1').forEach(el => {
+    const label = el.textContent.trim();
+    if (/^Bill Splitter$/i.test(label)) el.textContent = 'Bills';
+    else if (/^Routes$/i.test(label)) el.textContent = 'Itinerary';
+  });
+  [['split', 'Bills'], ['journeys', 'Itinerary']].forEach(([id, label]) => {
+    const nav = document.querySelector(`#dock button[data-go="${id}"]`);
+    if (!nav) return;
+    const text = nav.querySelector('span');
+    if (text) text.textContent = label;
+    else nav.setAttribute('aria-label', label);
+    nav.title = label;
+  });
+  const action = document.querySelector('#globalActionsMenu button[data-create="journey"]');
+  if (action) {
+    const label = action.querySelector('span:last-child');
+    if (label && /route/i.test(label.textContent)) label.textContent = 'Plan an itinerary';
+  }
+}
+
 function renderAll() {
+  applyPageDisplayNames();
   // Transaction logging is retired; historical records remain stored but unchanged.
 
   $$('.monthLabel').forEach(el => {
@@ -3879,7 +3914,7 @@ async function loadSharedJourneys(){
   if(error){
     console.error('Shared Routes could not load:',error);
     journeySharedReady=false;
-    if(currentPage==='journeys')toast('Could not load shared Routes: '+error.message);
+    if(currentPage==='journeys')toast('Could not load shared itineraries: '+error.message);
     return;
   }
   sharedJourneys=(data||[]).map(row=>({...(row.data||{}),id:row.id,ownerId:row.owner_id,shared:true}));
@@ -4469,7 +4504,7 @@ async function sendRouteInvitations(j){
     toast('Route invite failed: '+reasons.join(' | ').slice(0,250));
   }else{
     lsDel('ledger.route.pending.'+(user?.id||'local')+'.'+j.id);
-    toast('Travelers invited. The Route will appear on their Routes page.');
+    toast('Travelers invited. The itinerary will appear on their Itinerary page.');
   }
   // Verify membership directly from Supabase instead of relying on legacy UI state.
   if(!failed.length){
@@ -4546,7 +4581,7 @@ async function setRouteArchived(j,archived){
   const old=j.archived;j.archived=archived;
   if(!await persistJourney(j)){j.archived=old;return false;}
   if(activeJourneyId===j.id&&archived)activeJourneyId=null;
-  renderJourneys();toast(archived?'Route archived':'Route restored');return true;
+  renderJourneys();toast(archived?'Itinerary archived':'Itinerary restored');return true;
 }
 async function deleteJourney(j){
   if(!j)return false;
@@ -4564,7 +4599,7 @@ async function deleteJourney(j){
     await loadSharedJourneys();
   }else{state.journeys=state.journeys.filter(x=>x.id!==j.id);save();}
   if(activeJourneyId===j.id)activeJourneyId=null;
-  closeRouteOverlays();renderJourneys();toast(owner?'Route deleted':'You left the route');return true;
+  closeRouteOverlays();renderJourneys();toast(owner?'Itinerary deleted':'You left the route');return true;
 }
 function routeActionMenu(j){
   const pins=new Set(routePinnedIds()),actions=[];
@@ -4614,7 +4649,7 @@ function openJourneyForm(j=null){
   $('journeyStartDate').value=j?.startDate||'';
   $('journeyEndDate').value=j?.endDate||'';
   $('journeyEndDate').min=j?.startDate||'';
-  $('journeyModalTitle').textContent=j?'Edit Route':'Plan a Route';
+  $('journeyModalTitle').textContent=j?'Edit itinerary':'Plan an itinerary';
   routeEmojiPicker(j?.emoji||'🧭');routeAvailableBills(j?.linkedBillId||'');
   routeTravelerDraft=Array.isArray(j?.travelers)?j.travelers.map(p=>({name:p.name||p.code||'Traveler',code:p.code||null})):(j?.inviteCodes||[]).map(code=>({name:'Ledger user',code}));
   routeTravelerDraft=ensureSelfFirst(routeTravelerDraft);
@@ -5141,7 +5176,7 @@ function renderJourneys(){
     list.innerHTML=ordered.length?ordered.map(j=>{
       const pin=pins.has(String(j.id));
       const displayDate=routeDateRange(j.startDate,j.endDate);
-      return `<div class="bill-card journey-tile ${pin?'is-pinned':''}" data-journey-open="${esc(j.id)}" tabindex="0" role="button" aria-label="Open ${esc(j.title)}"><div class="bill-card-left"><span class="bill-emoji journey-tile-icon">${esc(j.emoji||'🧭')}</span><div class="bill-card-info journey-tile-info"><div class="bill-name-row"><span class="bill-name">${esc(j.title)}</span>${j.shared?'<span class="tag shared-tag">Shared</span>':''}</div><div class="route-card-address muted fine" title="${esc([j.destination,displayDate].filter(Boolean).join(' · '))}">${esc([j.destination,displayDate].filter(Boolean).join(' · ')||'No address added')}</div></div></div><button type="button" class="bill-pin-btn ${pin?'on':''}" aria-label="${pin?'Unpin':'Pin'} ${esc(j.title)}" aria-pressed="${pin}" title="${pin?'Unpin':'Pin Route'}">📌</button><button type="button" class="bill-drag-handle" aria-label="Reorder ${esc(j.title)}" title="Drag to reorder"><svg class="bill-grip-icon" viewBox="0 0 20 24" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="6" cy="5" r="1.6"/><circle cx="14" cy="5" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="14" cy="12" r="1.6"/><circle cx="6" cy="19" r="1.6"/><circle cx="14" cy="19" r="1.6"/></svg></button><span class="bill-chevron" aria-hidden="true">›</span></div>`;
+      return `<div class="bill-card journey-tile ${pin?'is-pinned':''}" data-journey-open="${esc(j.id)}" tabindex="0" role="button" aria-label="Open ${esc(j.title)}"><div class="bill-card-left"><span class="bill-emoji journey-tile-icon">${esc(j.emoji||'🧭')}</span><div class="bill-card-info journey-tile-info"><div class="bill-name-row"><span class="bill-name">${esc(j.title)}</span>${j.shared?'<span class="tag shared-tag">Shared</span>':''}</div><div class="route-card-address muted fine" title="${esc([j.destination,displayDate].filter(Boolean).join(' · '))}">${esc([j.destination,displayDate].filter(Boolean).join(' · ')||'No address added')}</div></div></div><button type="button" class="bill-pin-btn ${pin?'on':''}" aria-label="${pin?'Unpin':'Pin'} ${esc(j.title)}" aria-pressed="${pin}" title="${pin?'Unpin':'Pin itinerary'}">📌</button><button type="button" class="bill-drag-handle" aria-label="Reorder ${esc(j.title)}" title="Drag to reorder"><svg class="bill-grip-icon" viewBox="0 0 20 24" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="6" cy="5" r="1.6"/><circle cx="14" cy="5" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="14" cy="12" r="1.6"/><circle cx="6" cy="19" r="1.6"/><circle cx="14" cy="19" r="1.6"/></svg></button><span class="bill-chevron" aria-hidden="true">›</span></div>`;
     }).join(''):'<div class="empty-card card">No routes yet. Tap + to plan one.</div>';
     list.querySelectorAll('.journey-tile').forEach(card=>{
       const j=journeyById(card.dataset.journeyOpen);if(!j)return;
@@ -5515,7 +5550,7 @@ function initJourneys(){
           toast('Route saved locally. Sign in to invite Ledger users.');
         }
       }
-      closeRouteOverlays();renderJourneys();toast('Route saved');
+      closeRouteOverlays();renderJourneys();toast('Itinerary saved');
     }finally{
       routeSaveInProgress=false;
       if(saveButton){saveButton.disabled=false;saveButton.textContent='Save Route';}
@@ -5616,9 +5651,9 @@ function initJourneys(){
     $('journeyInviteId').value='';
     await loadJourneyExtras(j);
     if(!journeyMembers.some(m=>String(m.ledger_code||'').toUpperCase()===code)){
-      toast('Invitation submitted, but membership is not visible yet. Refresh Routes.');
+      toast('Invitation submitted, but membership is not visible yet. Refresh Itinerary.');
     }else{
-      toast('Traveler added. The Route should now appear in their Routes page.');
+      toast('Traveler added. The itinerary should now appear in their Itinerary page.');
       await syncRouteTravelersToLinkedBill(j);
     }
   });
@@ -5674,7 +5709,7 @@ function initJourneys(){
       await persistJourney(j);renderJourneyExtras();renderJourneys();
     }
   });
-  $('journeyRefresh')?.addEventListener('click',async()=>{await loadSharedJourneys();const j=journeyById(activeJourneyId);if(j){await loadJourneyExtras(j);if(j.shared&&j.linkedBillId&&journeyOwner(j))await syncRouteTravelersToLinkedBill(j,{quiet:true});}renderJourneys();toast('Routes refreshed');});
+  $('journeyRefresh')?.addEventListener('click',async()=>{await loadSharedJourneys();const j=journeyById(activeJourneyId);if(j){await loadJourneyExtras(j);if(j.shared&&j.linkedBillId&&journeyOwner(j))await syncRouteTravelersToLinkedBill(j,{quiet:true});}renderJourneys();toast('Itinerary refreshed');});
 
 }
 
