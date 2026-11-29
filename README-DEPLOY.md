@@ -1,9 +1,18 @@
-Ledger v153 — Cards, statement cycles and Itinerary countdowns
+Ledger v154 — All-page render recovery (based on v153)
 
-Replace app.js, styles.css, sw.js in GitHub. Preserve index.html/config.js and credentials. No SQL changes.
+ROOT CAUSE
+The v153 renderAll() function used an ID-only helper (`$`) with a CSS selector:
+  const homeMonth=$('#page-home > .top .mnav')[0];
+That returns null, and reading [0] throws. renderAll() aborts, leaving the Cards panel empty and other page content unrendered.
 
-Card amounts now reflect purchases assigned to the most recently closed statement and next statement. Legacy manual balance is preserved.
+FIX
+Uses document.querySelector() instead, with a null check. No other application functionality or design has been modified.
 
-The two nearest upcoming non-archived itineraries are displayed on Home. Dates and holiday logic from v152 are retained. Modal dimensions are centered at 75dvh; compact-height devices use 82dvh.
+GITHUB DEPLOY
+Replace only app.js and sw.js with files from this ZIP.
+Keep your existing index.html, styles.css, config.js, Google Picker config, images, and Supabase setup.
+The service-worker cache key was bumped to ledger-v154-render-recovery. Hard refresh or reopen the PWA.
 
-Check UI in Safari/Android/desktop after deployment; external font and cloud sync require live testing.
+VALIDATION
+node --check: PASS.
+A local Chromium browser test reproduced the v153 null[0] runtime failure and showed it absent with v154; Home, Cards, and Bills rendered in a simplified local test harness. Live Supabase and deployed-device verification not performed.

@@ -845,7 +845,7 @@ function renderAll() {
     el.textContent = view.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   });
 
-  const homeMonth=$('#page-home > .top .mnav')[0];if(homeMonth)homeMonth.hidden=true;
+  const homeMonth=document.querySelector('#page-home > .top .mnav');if(homeMonth)homeMonth.hidden=true;
   if ($('homeGreeting')) {
     // Only a nickname sets the personal greeting; never substitute an email address.
     const nickname = String(state.nickname || '').trim();
