@@ -227,6 +227,7 @@ function normalize(raw) {
     last4: /^\d{4}$/.test(String((c && c.last4) || '')) ? String(c.last4) : '',
     dueAmount: Math.max(0, Number(c && c.dueAmount) || 0),
     manualDueDate: String((c && c.manualDueDate) || ''),
+    walletExpenses: (Array.isArray(c && c.walletExpenses) ? c.walletExpenses : []).filter(x => x && Number(x.amount) > 0).map(x => ({ id: String(x.id || 'we_' + Math.random()), title: String(x.title || 'Expense').slice(0,100), amount: Math.round(Number(x.amount)*100)/100, date: isIsoDate(x.date) ? x.date : today() })),
 
     lastPaid: String((c && c.lastPaid) || ''),
     paidOn: String((c && c.paidOn) || ''),
@@ -991,10 +992,13 @@ function computeCardStatus(c) {
   const manualDate = isIsoDate(c.manualDueDate) ? new Date(c.manualDueDate + 'T00:00:00') : dueDate;
   const daysToDue = Math.round((manualDate - todayZero) / 86400000);
   const manualDue = Math.max(0, Number(c.dueAmount) || 0);
+  const walletExtras = (Array.isArray(c.walletExpenses) ? c.walletExpenses : [])
+    .reduce((sum, expense) => sum + Math.max(0, Number(expense.amount) || 0), 0);
+  const totalWalletDue = Math.round((manualDue + walletExtras)*100)/100;
   const manualKey = isIsoDate(c.manualDueDate) ? c.manualDueDate : ymd(manualDate);
   const manualPaid = !!c.lastPaid && c.lastPaid === manualKey;
   return { ...c, statementDay:stmtDay, dueDaysAfter, dueDate:manualDate, cutoffDate, cutoffStr:manualKey,
-    paid:manualPaid, daysLeft:daysToDue, currentDueSpent:manualDue, nextCycleSpent:0 };
+    paid:manualPaid, daysLeft:daysToDue, currentDueSpent:totalWalletDue, nextCycleSpent:0 };
 
   const cardExpenses = state.tx.filter(t => t.type === 'expense' && t.method === 'card' && t.cardId === c.id);
   const at = t => new Date(t.date + 'T00:00');
@@ -2239,7 +2243,25 @@ function walletCardMarkup(c) {
     <div class="wallet-bank-top"><div class="wallet-bank-title"><span class="wallet-issuer">${esc(c.bank)}</span><small>${esc(c.name)}</small></div>${walletNetwork(c.network)}</div>
     <div class="wallet-bank-middle"><span>${c.last4?'•••• '+esc(c.last4):'Credit card'}</span><span class="wallet-due-status${s.paid?' is-paid':''}">${s.paid?'Paid':'Due '+esc(dueText)}</span></div>
     <div class="wallet-bank-bottom"><div><small>Total due</small><strong>${money(s.currentDueSpent)}</strong></div><div class="wallet-bank-actions"><button type="button" data-wallet-action="edit" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.bank)} ${esc(c.name)}">Edit</button><button type="button" data-wallet-action="paid" data-id="${esc(c.id)}">${s.paid?'Payment details':'Mark paid'}</button></div></div>
+    <div class="wallet-expense-section">
+      <button type="button" class="wallet-add-expense" data-wallet-action="add-expense" data-id="${esc(c.id)}"><span aria-hidden="true">+</span> Add expense</button>
+      <details class="wallet-expense-details"><summary>Expenses (${(c.walletExpenses||[]).length}) <span aria-hidden="true">⌄</span></summary>
+        <div class="wallet-expense-list">${(c.walletExpenses||[]).length ? c.walletExpenses.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(x=>`<div class="wallet-expense-row"><div><strong>${esc(x.title)}</strong><small>${esc(x.date)}</small></div><span>${money(x.amount)}</span><button type="button" data-wallet-action="delete-expense" data-id="${esc(c.id)}" data-expense-id="${esc(x.id)}" aria-label="Delete ${esc(x.title)}">×</button></div>`).join('') : '<p class="wallet-expense-empty">No expenses added to this card yet.</p>'}</div>
+      </details>
+    </div>
   </article>`;
+}
+function openWalletExpenseModal(card) {
+  if (!card || !$('walletExpenseModal')) return;
+  $('walletExpenseForm')?.reset();
+  $('walletExpenseCardId').value = card.id;
+  $('walletExpenseDate').value = today();
+  $('walletExpenseCardLabel').textContent = `${card.bank} · ${card.name}${card.last4 ? ' ·•••• ' + card.last4 : ''}`;
+  $('walletExpenseModal').hidden = false;
+  $('walletExpenseTitle')?.focus();
+}
+function closeWalletExpenseModal() {
+  if ($('walletExpenseModal')) $('walletExpenseModal').hidden = true;
 }
 function renderWalletCards() {
   const all=(state.cards||[]).filter(c=>c.type!=='debit');
@@ -2253,7 +2275,7 @@ function renderWalletCards() {
   const upcoming=openCards.filter(c=>isIsoDate(c.manualDueDate)).sort((a,b)=>a.daysLeft-b.daysLeft)[0];
   if($('walletNextDue'))$('walletNextDue').textContent=upcoming?`Next: ${esc(upcoming.bank)} · ${fmtShort(upcoming.dueDate)}`:'No upcoming payments';
   if($('walletCards')) $('walletCards').innerHTML=sorted.length?sorted.map(walletCardMarkup).join(''):
-    '<div class="wallet-empty"><strong>No credit cards yet</strong><span>Add a card and enter its amount due. You can add multiple products from the same bank.</span><button class="primary" type="button" id="walletEmptyAdd">Add your first card</button></div>';
+    '<div class="wallet-empty"><strong>No credit cards yet</strong><span>Add a card to track its due amount and expenses.</span><button class="primary" type="button" id="walletEmptyAdd">Add your first card</button></div>';
 }
 
 function renderSettings() {
@@ -3449,6 +3471,28 @@ function bind() {
     const c=state.cards.find(c=>c.id===button.dataset.id);if(!c)return;
     if(button.dataset.walletAction==='edit')openCardModal(c);
     if(button.dataset.walletAction==='paid')openPaidModal(c.id);
+    if(button.dataset.walletAction==='add-expense')openWalletExpenseModal(c);
+    if(button.dataset.walletAction==='delete-expense'){
+      const item=(c.walletExpenses||[]).find(x=>x.id===button.dataset.expenseId);
+      if(item && confirm(`Delete ${item.title} from this card?`)){
+        c.walletExpenses=c.walletExpenses.filter(x=>x.id!==item.id);
+        c.lastPaid='';c.paidOn='';save();renderAll();toast('Expense deleted');
+      }
+    }
+  });
+  on('walletExpenseCancel','click',closeWalletExpenseModal);
+  on('walletExpenseModal','click',e=>{if(e.target===$('walletExpenseModal'))closeWalletExpenseModal();});
+  on('walletExpenseForm','submit',e=>{
+    e.preventDefault();
+    const card=state.cards.find(c=>c.id===$('walletExpenseCardId')?.value);
+    const title=($('walletExpenseTitle')?.value||'').trim();
+    const amount=Number($('walletExpenseAmount')?.value);
+    const date=$('walletExpenseDate')?.value||'';
+    if(!card||!title||!Number.isFinite(amount)||amount<=0||!isIsoDate(date)){toast('Enter a name, positive amount, and date.');return;}
+    if(!Array.isArray(card.walletExpenses))card.walletExpenses=[];
+    card.walletExpenses.push({id:'we_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),title,amount:Math.round(amount*100)/100,date});
+    card.lastPaid='';card.paidOn='';
+    save();closeWalletExpenseModal();renderAll();toast('Expense added to card');
   });
   on('cardsList', 'click', e => {
     const editBtn = e.target.closest('.edit-card-btn');

@@ -4377,3 +4377,25 @@ body.ledger-drive-picker-open #routeTicketOverlay{
  .wallet-bank-actions button{padding:7px;font-size:10px}
  .wallet-overview>strong{font-size:calc(29px * var(--fs-scale))}
 }
+
+/* v134: per-card expense entry, integrated with the credit-card surface */
+.wallet-expense-section{border-top:1px solid rgba(255,255,255,.22);padding-top:12px;display:grid;gap:8px}
+.wallet-light-card .wallet-expense-section{border-top-color:rgba(0,0,0,.15)}
+.wallet-add-expense{width:100%;min-height:40px;border-radius:12px;display:flex;justify-content:center;align-items:center;gap:8px;background:rgba(0,0,0,.24);font-weight:700;font-size:var(--fs-sm);color:#fff}
+.wallet-add-expense span{font-size:22px;line-height:1;font-weight:400}
+.wallet-light-card .wallet-add-expense{background:rgba(255,255,255,.6);color:#17213b}
+.wallet-expense-details{font-size:var(--fs-sm)}
+.wallet-expense-details summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 2px;opacity:.9;list-style:none}
+.wallet-expense-details summary::-webkit-details-marker{display:none}
+.wallet-expense-details[open] summary span{transform:rotate(180deg)}
+.wallet-expense-list{display:grid;margin-top:5px}
+.wallet-expense-row{display:grid;grid-template-columns:minmax(0,1fr) auto 27px;align-items:center;gap:10px;padding:10px 2px;border-top:1px solid rgba(255,255,255,.15);font-variant-numeric:tabular-nums}
+.wallet-light-card .wallet-expense-row{border-top-color:rgba(0,0,0,.12)}
+.wallet-expense-row>div{display:grid;gap:2px;min-width:0}
+.wallet-expense-row strong{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wallet-expense-row small{opacity:.75}
+.wallet-expense-row>span{white-space:nowrap;font-weight:650}
+.wallet-expense-row>button{width:27px;height:27px;border-radius:8px;font-size:20px;line-height:1;display:grid;place-items:center;background:rgba(0,0,0,.15)}
+.wallet-expense-empty{padding:8px 0;opacity:.75}
+.wallet-expense-modal .fine{margin:4px 0 12px}
+.wallet-expense-modal .row2>*{min-width:0}

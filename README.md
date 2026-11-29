@@ -1,13 +1,9 @@
-# Ledger v133 — Cards page (v130 baseline)
+Ledger v134 — per-card expenses (based on v133)
 
-Replace `app.js`, `index.html`, `styles.css`, and `sw.js`. Leave `config.js`, `google-picker-config.js`, manifest and image assets unchanged.
+Replace app.js, index.html, styles.css and sw.js. Keep config.js, google-picker-config.js and assets unchanged.
 
-- Expenses tab becomes Cards; input and edit bank, exact card product/type, Visa/Mastercard/JCB/Amex network, optional last four, statement total due, due date.
-- Multiple cards from the same bank have independent IDs, dues and payment status.
-- Card balances are entered manually. Historical transaction data is preserved in storage but hidden and not counted in new card totals.
-- Home credit-card totals/reminders reference manual card dues, not transactions. Old charts are hidden rather than showing stale figures.
-- Existing Bill Splitter and Routes unchanged.
-- Cards use issuer-associated color and text treatments, with card-network symbols. These are NOT verified official bank image assets: no remote logos or tracking are introduced.
-- Payment status is reset when amount or due date is updated.
+Each card has Add expense, and a collapsible history of expenses entered for that card. The amount due = the manually-entered starting due balance + this card’s entered expenses. To calculate the total entirely from these card entries, enter 0 as Starting balance / due. Existing manual due amounts and older stored transactions remain intact; the old transactions are NOT automatically re-imported or counted twice. Removing an entry updates totals. Adding/removing expenses clears the paid flag.
 
-No SQL migration; user data is saved in the existing private ledger data record. Live Google/Supabase tests are not performed here. Keep v130 backup for rollback.
+Important: all entries stored on the card contribute to its running total until manually deleted; payment tracking is a paid flag, not an automatic per-statement ledger.
+
+No SQL migration. Live Supabase login and iOS device testing not performed.
