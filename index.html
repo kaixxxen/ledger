@@ -100,14 +100,14 @@
     </header>
 
     <div class="hero">
-      <small id="leftLabel">Net this month</small>
+      <small id="leftLabel">Total due on credit cards</small>
       <div class="big" id="left">0</div>
     </div>
 
     <div class="stats">
-      <div class="stat"><small>Income</small><b class="in" id="inc">0</b></div>
-      <div class="stat"><small>Spent</small><b class="out" id="exp">0</b></div>
-      <div class="stat"><small>Budget</small><b id="bud">—</b></div>
+      <div class="stat"><small>Cards</small><b class="in" id="inc">0</b></div>
+      <div class="stat"><small>Due soon</small><b class="out" id="exp">0</b></div>
+      <div class="stat"><small>Next payment</small><b id="bud">—</b></div>
     </div>
     <div class="progress" id="prog" hidden><i></i></div>
 
@@ -117,8 +117,8 @@
         <!-- Credit Card Due Date Reminders -->
         <section class="card c-reminders" id="cardRemindersSection">
           <div class="card-head">
-            <h2>Credit Card Due Dates</h2>
-            <button type="button" class="text-link" id="btnManageCardsHome">+ Manage Cards</button>
+            <h2>Credit card payments</h2>
+            <button type="button" class="text-link" id="btnManageCardsHome">View cards</button>
           </div>
           <div id="cardReminders"></div>
         </section>
@@ -147,59 +147,17 @@
     </div>
   </section>
 
-  <!-- EXPENSES PAGE -->
+  <!-- CARDS PAGE: manual dues replace transaction logging. Old ledger records are retained in storage. -->
   <section class="page" id="page-expenses" hidden>
-    <header class="top">
-      <h1>Expenses</h1>
-      <div class="mnav">
-        <button class="icon" data-m="-1" aria-label="Previous month"><svg class="ui-center-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-        <span class="monthLabel"></span>
-        <button class="icon" data-m="1" aria-label="Next month"><svg class="ui-center-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
-      </div>
-    </header>
-
-    <div class="minis" id="minis" aria-label="Spending by payment method"></div>
-
-    <section class="card expenses-ledger-card" aria-label="Transaction history">
-      <div class="expenses-section-header">
-        <div class="expenses-section-heading">
-          <h2>Activity</h2>
-          <span class="expenses-count" id="expensesCount" aria-live="polite"></span>
-        </div>
-        <div class="expenses-section-actions">
-          <button type="button" id="btnExpenseSearch" class="expense-icon-action" aria-label="Search transactions" aria-controls="expenseSearchPanel" aria-expanded="false" title="Search transactions">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 4.3 4.3"/></svg>
-          </button>
-        </div>
-      </div>
-      <div class="expenses-search-panel" id="expenseSearchPanel" hidden>
-        <input type="search" id="txSearch" class="tx-search" placeholder="Search transactions…" aria-label="Search transactions" autocomplete="off" enterkeyhint="search">
-        <button type="button" class="expense-search-clear" id="btnExpenseSearchClose" aria-label="Close search"><svg class="ui-center-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-      </div>
-      <div class="expenses-tabs seg" id="txViewSeg">
-        <button type="button" data-v="expenses" class="on">Transactions</button>
-        <button type="button" data-v="recurring">Recurring</button>
-      </div>
-
-      <div id="tabExpensesView">
-        <details class="expense-filter-details" id="expenseFilterDetails">
-          <summary><span>Payment method</span><span id="expenseFilterLabel">All methods</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
-          <div class="chips" id="methodChips" aria-label="Filter by payment method">
-            <button type="button" class="chip on" data-v="all">All</button>
-            <button type="button" class="chip" data-v="cash">Cash</button>
-            <button type="button" class="chip" data-v="debit">Debit</button>
-            <button type="button" class="chip" data-v="card">Credit</button>
-          </div>
-        </details>
-        <ul id="list"></ul>
-        <div class="empty" id="empty">Nothing here yet.</div>
-        <button type="button" class="see-all-btn" data-key="tx" id="btnSeeMoreExpenses" hidden>See all</button>
-      </div>
-
-      <div id="tabRecurringView" hidden>
-        <div id="fixedExpensesList"></div>
-      </div>
+    <header class="top cards-page-heading"><h1>Cards</h1><button type="button" class="cards-add-head" id="walletAddCard" aria-label="Add credit card">+ Add Card</button></header>
+    <p class="cards-page-caption">Your cards and their upcoming payments, all in one place.</p>
+    <section class="wallet-overview" aria-label="Total amount due">
+      <span>Total due</span><strong id="walletTotalDue">₱0</strong>
+      <div class="wallet-overview-meta"><span id="walletCardCount">0 cards</span><span id="walletNextDue">No upcoming payments</span></div>
     </section>
+    <div class="wallet-toolbar"><h2>My cards</h2><span id="walletCount" class="fine"></span></div>
+    <div id="walletCards" class="wallet-card-list" aria-live="polite"></div>
+    <p class="wallet-disclaimer">Amounts are entered manually and do not include individual purchases. Update each card when a new statement arrives.</p>
   </section>
 
   <!-- BILL SPLITTER PAGE -->
@@ -556,25 +514,6 @@
       </div>
     </details>
     <details class="settings-fold">
-      <summary class="settings-fold-head"><span class="settings-fold-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span><span class="settings-fold-label"><strong>Cards & reminders</strong><small>Manage payment cards</small></span><span class="settings-fold-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></summary>
-      <div class="settings-fold-body">
-    <div class="card group">
-      <div class="srow stack">
-        <div class="seg" id="cardsFilterSeg">
-          <button type="button" data-v="all" class="on">All</button>
-          <button type="button" data-v="credit">Credit</button>
-          <button type="button" data-v="debit">Debit</button>
-        </div>
-        <span class="fine" id="cardsSummary"></span>
-      </div>
-      <div id="cardsList"></div>
-      <div class="srow">
-        <button type="button" class="rowbtn text-accent" id="btnAddCardModal">+ Add New Card</button>
-      </div>
-    </div>
-      </div>
-    </details>
-    <details class="settings-fold">
       <summary class="settings-fold-head"><span class="settings-fold-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18H6a4 4 0 0 1-1-7.9A7 7 0 0 1 18.5 11a3.5 3.5 0 0 1-.5 7H17M12 21V12m-3 3 3-3 3 3"/></svg></span><span class="settings-fold-label"><strong>Account & sync</strong><small>Your sign-in and storage</small></span><span class="settings-fold-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></summary>
       <div class="settings-fold-body">
     <div class="card group" id="acctCloud" hidden>
@@ -680,7 +619,7 @@
           <span class="paid-card-name" id="paidCardName">Card</span>
         </div>
         <div class="paid-hero">
-          <small>Statement balance (from your logged expenses)</small>
+          <small>Amount due</small>
           <span class="paid-amount" id="paidAmount">₱0</span>
           <span class="due-badge good" id="paidStatusBadge">—</span>
         </div>
@@ -961,38 +900,25 @@
   </div>
 </div>
 
-<!-- CARD MODAL -->
+<!-- ADD / EDIT WALLET CARD -->
 <div class="modal-backdrop" id="cardModal" hidden>
-  <div class="modal-card">
+  <div class="modal-card wallet-edit-modal">
     <h3 id="cardModalTitle">Add Credit Card</h3>
-    <form id="cardForm">
+    <p class="fine wallet-modal-caption">You can add multiple cards from the same bank.</p>
+    <form id="cardForm" class="form">
       <input type="hidden" id="cardId">
-      <div class="seg" id="cardTypeSeg">
-        <button type="button" data-v="credit" class="on">Credit Card</button>
-        <button type="button" data-v="debit">Debit Card</button>
+      <div class="seg" id="cardTypeSeg" hidden><button type="button" data-v="credit" class="on">Credit Card</button><button type="button" data-v="debit">Debit Card</button></div>
+      <div><label class="lbl" for="cardBank">Bank / issuer</label>
+        <input id="cardBank" list="cardBanksList" type="text" required maxlength="50" placeholder="e.g. BDO, BPI, Metrobank">
+        <datalist id="cardBanksList"><option value="BDO"><option value="BPI"><option value="Metrobank"><option value="UnionBank"><option value="RCBC"><option value="Security Bank"><option value="EastWest"><option value="PNB"><option value="Landbank"><option value="Chinabank"><option value="Maybank"><option value="HSBC"><option value="Citi"><option value="AUB"><option value="Maya"></datalist>
       </div>
-      <div>
-        <label class="lbl" for="cardBank">Bank Name</label>
-        <input id="cardBank" type="text" placeholder="e.g. BDO, BPI, Maya" required maxlength="40">
-      </div>
-      <div>
-        <label class="lbl" for="cardName">Card Name / Last 4 Digits</label>
-        <input id="cardName" type="text" placeholder="e.g. World Elite™ Mastercard® (1234)" required maxlength="40">
-      </div>
-      <div class="row2" id="cardCycleWrap">
-        <div>
-          <label class="lbl" for="cardStmtDay">Statement Day (1-31)</label>
-          <input id="cardStmtDay" type="number" min="1" max="31" placeholder="15" required>
-        </div>
-        <div>
-          <label class="lbl" for="cardDueDays">Days After Statement (Due)</label>
-          <input id="cardDueDays" type="number" min="1" max="90" placeholder="21" required>
-        </div>
-      </div>
-      <div class="btnrow modal-actions">
-        <button type="submit" class="primary">Save Card</button>
-        <button type="button" class="secondary" id="cardModalCancel">Cancel</button>
-      </div>
+      <div><label class="lbl" for="cardName">Card product / type</label><input id="cardName" type="text" required maxlength="70" placeholder="e.g. Gold Rewards, Platinum, World Elite"></div>
+      <div class="row2 wallet-form-row"><div><label class="lbl" for="cardNetwork">Card network</label><select id="cardNetwork"><option value="visa">Visa</option><option value="mastercard">Mastercard</option><option value="jcb">JCB</option><option value="amex">American Express</option><option value="other">Other</option></select></div>
+        <div><label class="lbl" for="cardLast4">Last 4 digits (optional)</label><input type="text" id="cardLast4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="1234"></div></div>
+      <div class="row2 wallet-form-row"><div><label class="lbl" for="cardDueAmount">Total due</label><input id="cardDueAmount" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" required></div>
+        <div><label class="lbl" for="cardManualDueDate">Due date</label><input id="cardManualDueDate" type="date" required></div></div>
+      <div class="row2" id="cardCycleWrap" hidden><div><label class="lbl" for="cardStmtDay">Statement Day</label><input id="cardStmtDay" type="number" min="1" max="31" value="15"></div><div><label class="lbl" for="cardDueDays">Days After Statement</label><input id="cardDueDays" type="number" min="1" max="90" value="21"></div></div>
+      <div class="btnrow modal-actions"><button type="submit" class="primary">Save Card</button><button type="button" class="secondary danger" id="walletDeleteCard" hidden>Delete Card</button><button type="button" class="secondary" id="cardModalCancel">Cancel</button></div>
     </form>
   </div>
 </div>
@@ -1070,7 +996,7 @@
 <div id="globalActions" class="global-actions" hidden>
   <div id="globalActionsDismiss" class="global-actions-dismiss" hidden></div>
   <div id="globalActionsMenu" class="global-actions-menu" role="menu" aria-label="Create new" hidden>
-    <button type="button" role="menuitem" data-create="expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2z"/><path d="M8 8h8M8 12h6"/></svg><span>Add expense</span></button>
+    <button type="button" role="menuitem" data-create="card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2z"/><path d="M8 8h8M8 12h6"/></svg><span>Add Card</span></button>
     <button type="button" role="menuitem" data-create="bill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 6a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 5v1"/></svg><span>Add a bill</span></button>
     
     <button type="button" role="menuitem" data-create="journey"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span>Plan a Route</span></button>
@@ -1079,7 +1005,7 @@
     <button type="button" role="menuitem" data-create="route-stop" id="globalRouteStop" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6 7-12a7 7 0 1 0-14 0c0 6 7 12 7 12Z"/><path d="M12 7v6M9 10h6"/></svg><span>Add a Stop</span></button>
     <button type="button" role="menuitem" data-create="payment" id="globalRecordPayment" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v11H3z"/><path d="M3 11h18M7 15h4"/></svg><span>Record payment</span></button>
   </div>
-  <button id="globalActionsToggle" type="button" class="global-actions-toggle" aria-label="Create expense or bill" aria-haspopup="menu" aria-expanded="false" aria-controls="globalActionsMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="sr-only">Quick actions</span></button>
+  <button id="globalActionsToggle" type="button" class="global-actions-toggle" aria-label="Create card, bill or route" aria-haspopup="menu" aria-expanded="false" aria-controls="globalActionsMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="sr-only">Quick actions</span></button>
 </div>
 <!-- Keep original action targets for existing handlers, without repeating creation buttons in the pages. -->
 <div hidden aria-hidden="true">
@@ -1096,9 +1022,9 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10 12 3l8.5 7v9a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/></svg>
     <span>Home</span>
   </button>
-  <button type="button" data-go="expenses" aria-label="Expenses" title="Expenses">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.75" width="14" height="18.5" rx="2.5"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg>
-    <span>Expenses</span>
+  <button type="button" data-go="expenses" aria-label="Cards" title="Cards">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h5"/></svg>
+    <span>Cards</span>
   </button>
   <button type="button" data-go="split" aria-label="Split bills" title="Split bills">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8.25" r="3"/><path d="M2.75 20v-1.5A5.25 5.25 0 0 1 8 13.25h.75A5.25 5.25 0 0 1 14 18.5V20"/><path d="M16.5 5.7a3 3 0 0 1 0 5.8M16.5 14.1a4.6 4.6 0 0 1 4.75 4.5V20"/></svg>

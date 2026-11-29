@@ -4326,3 +4326,54 @@ body.ledger-drive-picker-open #routeTicketOverlay{
   #page-home > .top, #page-expenses > .top, #page-settings > .top,
   #splitMainView > .top {padding-right:0 !important;}
 }
+
+
+/* v133: Cards workspace. Scoped to the new page and modal; v130 design elsewhere is untouched. */
+.cards-page-heading{margin-bottom:4px;align-items:center}
+.cards-page-heading h1{font-size:var(--fs-xl)}
+.cards-add-head{padding:9px 13px;border-radius:10px;background:var(--text);color:var(--bg);font-size:var(--fs-sm);font-weight:700;flex:none}
+.cards-page-caption{color:var(--muted);font-size:var(--fs-base);margin-bottom:18px}
+.wallet-overview{border-radius:20px;padding:22px 20px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px;margin-bottom:24px}
+.wallet-overview>span{font-size:var(--fs-sm);color:var(--muted)}
+.wallet-overview>strong{font-size:calc(32px * var(--fs-scale));font-weight:700;letter-spacing:-.035em;line-height:1.12;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.wallet-overview-meta{display:flex;justify-content:space-between;gap:10px;margin-top:8px;color:var(--muted);font-size:var(--fs-xs)}
+.wallet-toolbar{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+.wallet-toolbar h2{margin:0;color:var(--text);font-size:var(--fs-lg);letter-spacing:-.02em;text-transform:none;font-weight:700}
+.wallet-card-list{display:grid;gap:14px;margin-bottom:14px}
+.wallet-bank-card{width:100%;min-height:188px;padding:20px;border-radius:20px;background:var(--wallet-issuer);color:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:12px;overflow:hidden;box-shadow:none;border:1px solid rgba(255,255,255,.17)}
+.wallet-light-card{color:#17213b}
+.wallet-bank-top,.wallet-bank-middle,.wallet-bank-bottom{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;min-width:0}
+.wallet-bank-title{display:flex;flex-direction:column;gap:4px;min-width:0;overflow:hidden}
+.wallet-issuer{font-size:calc(22px * var(--fs-scale));font-weight:800;letter-spacing:-.025em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wallet-bank-title small{font-size:var(--fs-base);line-height:1.3;opacity:.92;overflow-wrap:anywhere}
+.wallet-network-name{font-size:calc(17px * var(--fs-scale));font-weight:900;font-style:italic;white-space:nowrap;letter-spacing:-.03em}
+.wallet-mastercard{position:relative;display:block;width:51px;height:30px;flex:none}
+.wallet-mastercard i{position:absolute;top:2px;width:27px;height:27px;border-radius:50%;background:#ed2724}
+.wallet-mastercard i+i{left:18px;background:#f5a623;opacity:.93}
+.wallet-bank-middle{align-items:center;color:inherit;font-size:var(--fs-sm)}
+.wallet-due-status{background:rgba(0,0,0,.18);color:white;padding:6px 9px;border-radius:10px;max-width:60%;text-align:right;font-size:var(--fs-xs)}
+.wallet-light-card .wallet-due-status{background:rgba(255,255,255,.62);color:#17213b}
+.wallet-due-status.is-paid{background:rgba(255,255,255,.2)}
+.wallet-bank-bottom{align-items:end}
+.wallet-bank-bottom>div:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.wallet-bank-bottom small{font-size:var(--fs-xs);opacity:.85}
+.wallet-bank-bottom strong{font-size:calc(24px * var(--fs-scale));line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.025em;overflow-wrap:anywhere}
+.wallet-bank-actions{display:flex;gap:6px;align-items:center;flex:none}
+.wallet-bank-actions button{padding:7px 9px;border-radius:9px;background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.2);font-weight:650;font-size:var(--fs-xs);white-space:nowrap;color:#fff}
+.wallet-light-card .wallet-bank-actions button{background:rgba(255,255,255,.65);border-color:rgba(0,0,0,.15);color:#17213b}
+.wallet-disclaimer{font-size:var(--fs-xs);color:var(--muted);line-height:1.6;padding:4px 2px 26px}
+.wallet-empty{padding:30px 20px;text-align:center;border:1px dashed var(--line);border-radius:18px;display:flex;gap:10px;flex-direction:column;align-items:center}
+.wallet-empty strong{font-size:var(--fs-md)}
+.wallet-empty span{font-size:var(--fs-sm);color:var(--muted)}
+.wallet-empty button{margin-top:8px;max-width:240px}
+.wallet-edit-modal form{display:grid;gap:13px;margin-top:18px}
+.wallet-modal-caption{margin:4px 0 0}
+.wallet-form-row>*{min-width:0}
+.wallet-form-row input,.wallet-form-row select{height:44px}
+@media(max-width:390px){
+ .wallet-bank-card{padding:16px;min-height:182px}
+ .wallet-issuer{font-size:calc(20px * var(--fs-scale))}
+ .wallet-bank-bottom strong{font-size:calc(21px * var(--fs-scale))}
+ .wallet-bank-actions button{padding:7px;font-size:10px}
+ .wallet-overview>strong{font-size:calc(29px * var(--fs-scale))}
+}

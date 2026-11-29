@@ -223,6 +223,11 @@ function normalize(raw) {
     bank: String((c && c.bank) || 'Bank').trim(),
     name: String((c && c.name) || 'Card').trim(),
     type: c && c.type === 'debit' ? 'debit' : 'credit',
+    network: String((c && c.network) || 'visa').toLowerCase(),
+    last4: /^\d{4}$/.test(String((c && c.last4) || '')) ? String(c.last4) : '',
+    dueAmount: Math.max(0, Number(c && c.dueAmount) || 0),
+    manualDueDate: String((c && c.manualDueDate) || ''),
+
     lastPaid: String((c && c.lastPaid) || ''),
     paidOn: String((c && c.paidOn) || ''),
     statementDay: Math.max(1, Math.min(31, parseInt(c && c.statementDay) || 1)),
@@ -451,30 +456,25 @@ function attachLongPress(element, callback) {
 
 const cardModalType = () => (($$('#cardTypeSeg button.on')[0] || {}).dataset || {}).v || 'credit';
 function syncCardModalType() {
-  const t = cardModalType(), credit = t === 'credit';
-  if ($('cardCycleWrap')) $('cardCycleWrap').hidden = !credit;
-  if ($('cardStmtDay')) $('cardStmtDay').required = credit;
-  if ($('cardDueDays')) $('cardDueDays').required = credit;
-  if ($('cardModalTitle')) {
-    const editing = $('cardId') && $('cardId').value;
-    $('cardModalTitle').textContent = (editing ? 'Edit ' : 'Add ') + (credit ? 'Credit Card' : 'Debit Card');
-  }
-  if ($('cardName')) $('cardName').placeholder = credit ? 'e.g. World Elite Mastercard (1234)' : 'e.g. Savings Debit (5678)';
+  if ($('cardCycleWrap')) $('cardCycleWrap').hidden = true;
+  if ($('cardStmtDay')) $('cardStmtDay').required = false;
+  if ($('cardDueDays')) $('cardDueDays').required = false;
+  if ($('cardModalTitle')) $('cardModalTitle').textContent = $('cardId')?.value ? 'Edit Credit Card' : 'Add Credit Card';
 }
-
-function openCardModal(cardToEdit, defaultType) {
+function openCardModal(cardToEdit) {
   if (!$('cardModal')) return;
   if ($('cardId')) $('cardId').value = cardToEdit ? cardToEdit.id : '';
-  setSeg('cardTypeSeg', cardToEdit ? (cardToEdit.type || 'credit') : (defaultType || 'credit'));
-  if ($('cardBank')) $('cardBank').value = cardToEdit ? cardToEdit.bank : '';
-  if ($('cardName')) $('cardName').value = cardToEdit ? cardToEdit.name : '';
-  if ($('cardStmtDay')) $('cardStmtDay').value = cardToEdit ? cardToEdit.statementDay : 15;
-  if ($('cardDueDays')) $('cardDueDays').value = cardToEdit ? (cardToEdit.dueDaysAfter || 21) : 21;
-  syncCardModalType();
-  $('cardModal').hidden = false;
-  if ($('cardBank')) $('cardBank').focus();
+  setSeg('cardTypeSeg','credit');
+  const field=(key,value)=>{if($(key))$(key).value=value;};
+  field('cardBank',cardToEdit?.bank || ''); field('cardName',cardToEdit?.name || '');
+  field('cardNetwork',cardToEdit?.network || 'visa'); field('cardLast4',cardToEdit?.last4 || '');
+  field('cardDueAmount',cardToEdit?.dueAmount ?? '');
+  field('cardManualDueDate',cardToEdit?.manualDueDate || '');
+  field('cardStmtDay',cardToEdit?.statementDay || 15); field('cardDueDays',cardToEdit?.dueDaysAfter || 21);
+  if ($('walletDeleteCard')) $('walletDeleteCard').hidden=!cardToEdit;
+  syncCardModalType(); $('cardModal').hidden=false;
+  $('cardBank')?.focus();
 }
-
 function closeCardModal() {
   if ($('cardModal')) $('cardModal').hidden = true;
   if ($('cardForm')) $('cardForm').reset();
@@ -575,6 +575,7 @@ function initGlobalActions() {
     const btn = e.target.closest('button[data-create]'); if (!btn) return;
     const action = btn.dataset.create;
     closeGlobalActions(true);
+    if (action === 'card') { location.hash='#expenses'; openCardModal(null); return; }
     if (action === 'route-stop') { openStopForm(); return; }
     if (action === 'route-ticket') { openRouteTicketForm(); return; }
     if (action === 'payment') { openBillPayment(); return; }
@@ -676,7 +677,7 @@ function registerCustomCategory(name, type) {
 }
 
 function renderAll() {
-  processRecurringExpensesForCurrentMonth();
+  // Transaction logging is retired; historical records remain stored but unchanged.
 
   $$('.monthLabel').forEach(el => {
     el.textContent = view.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
@@ -696,7 +697,7 @@ function renderAll() {
   renderHome();
   armCharts();
   renderFixedExpenses();
-  renderExpenses();
+  renderWalletCards();
   renderSettings();
   renderBillList();
   if (selectedGroupId) renderBillDetail();
@@ -837,33 +838,22 @@ function armCharts() {
 let barsDrawnW = 0, resizeTimer = null;
 
 function renderHome() {
-  const txs = monthTx();
-  const inc = sum(txs, 'income'), exp = sum(txs, 'expense');
-  const hasBudget = state.budget > 0;
-  const left = hasBudget ? state.budget - exp : inc - exp;
-
-  if ($('leftLabel')) $('leftLabel').textContent = hasBudget ? 'Left of budget' : 'Net this month';
-  if ($('left')) {
-    $('left').textContent = (left < 0 ? '−' : '') + money(Math.abs(left));
-    $('left').classList.toggle('neg', left < 0);
-  }
-  if ($('inc')) $('inc').textContent = money(inc);
-  if ($('exp')) $('exp').textContent = money(exp);
-  if ($('bud')) $('bud').textContent = hasBudget ? money(state.budget) : '—';
-
-  if ($('prog')) {
-    $('prog').hidden = !hasBudget;
-    if (hasBudget && $('prog').firstElementChild) {
-      $('prog').firstElementChild.style.width = Math.min(100, exp / state.budget * 100) + '%';
-      $('prog').classList.toggle('over', exp > state.budget);
-    }
-  }
-
+  // v133: No new transaction logging. Home reflects manually entered credit-card dues.
+  const credit=(state.cards||[]).filter(c=>c.type!=='debit').map(computeCardStatus);
+  const open=credit.filter(c=>!c.paid);
+  const outstanding=open.reduce((s,c)=>s+c.currentDueSpent,0);
+  const soon=open.filter(c=>c.daysLeft<=7).reduce((s,c)=>s+c.currentDueSpent,0);
+  const upcoming=open.filter(c=>isIsoDate(c.manualDueDate)).sort((a,b)=>a.daysLeft-b.daysLeft)[0];
+  if($('leftLabel'))$('leftLabel').textContent='Total credit card due';
+  if($('left')) { $('left').textContent=money(outstanding); $('left').classList.remove('neg'); }
+  if($('inc'))$('inc').textContent=String(credit.length);
+  if($('exp'))$('exp').textContent=money(soon);
+  if($('bud'))$('bud').textContent=upcoming?fmtShort(upcoming.dueDate):'—';
+  if($('prog'))$('prog').hidden=true;
   renderCardReminders();
-
-  if ($('homeEmpty')) $('homeEmpty').hidden = state.tx.length > 0;
-  $$('.home-chart').forEach(el => { el.hidden = state.tx.length === 0; });
-  if (!state.tx.length) return;
+  if($('homeEmpty'))$('homeEmpty').hidden=true;
+  $$('.home-chart').forEach(el=>el.hidden=true);
+  return;
 
   // DONUT PIE CHART
   const by = {};
@@ -996,6 +986,16 @@ function computeCardStatus(c) {
   dueDate.setDate(dueDate.getDate() + dueDaysAfter);
   const daysLeft = Math.round((dueDate - todayZero) / 86400000);
 
+  // v133: manual statement amounts are authoritative; no daily transaction logging needed.
+  // Existing transactions remain in saved data but do not affect credit-card balances.
+  const manualDate = isIsoDate(c.manualDueDate) ? new Date(c.manualDueDate + 'T00:00:00') : dueDate;
+  const daysToDue = Math.round((manualDate - todayZero) / 86400000);
+  const manualDue = Math.max(0, Number(c.dueAmount) || 0);
+  const manualKey = isIsoDate(c.manualDueDate) ? c.manualDueDate : ymd(manualDate);
+  const manualPaid = !!c.lastPaid && c.lastPaid === manualKey;
+  return { ...c, statementDay:stmtDay, dueDaysAfter, dueDate:manualDate, cutoffDate, cutoffStr:manualKey,
+    paid:manualPaid, daysLeft:daysToDue, currentDueSpent:manualDue, nextCycleSpent:0 };
+
   const cardExpenses = state.tx.filter(t => t.type === 'expense' && t.method === 'card' && t.cardId === c.id);
   const at = t => new Date(t.date + 'T00:00');
   // only purchases on THIS statement (after the previous cutoff, up to this cutoff)
@@ -1060,9 +1060,9 @@ function openPaidModal(cardId) {
   $('paidAmount').textContent = money(s.currentDueSpent);
   $('paidStatusBadge').className = 'due-badge ' + badge.cls;
   $('paidStatusBadge').textContent = badge.text;
-  $('paidCutoff').textContent = fmtLong(s.cutoffDate);
+  $('paidCutoff').textContent = 'Manual statement';
   $('paidDueDate').textContent = fmtLong(s.dueDate);
-  $('paidNextRow').hidden = !(s.nextCycleSpent > 0);
+  $('paidNextRow').hidden = true;
   $('paidNext').textContent = money(s.nextCycleSpent);
   $('paidDate').value = s.paid && isIsoDate(card.paidOn) ? card.paidOn : today();
   $('paidConfirm').textContent = s.paid ? 'Update paid date' : 'Mark as paid';
@@ -2213,6 +2213,49 @@ function importCsv(file) {
   reader.readAsText(file);
 }
 
+// v133: Cards dashboard. Card product, network, and last four digits distinguish same-bank cards.
+const CARD_BRAND_COLORS = {
+  bdo:['#06428a','#153e7a'], bpi:['#9d1227','#5d0d19'], metrobank:['#e4e6eb','#b9c0cb'],
+  unionbank:['#c72938','#671920'], rcbc:['#174b87','#0b284e'], 'security bank':['#2170a9','#112c59'],
+  eastwest:['#7c1d77','#38123a'], pnb:['#164780','#142d54'], landbank:['#116b4e','#174b3d'],
+  chinabank:['#c22f39','#861e25'], maybank:['#e9c847','#b79832'], hsbc:['#dddddd','#a8abb4'],
+  citi:['#2260a0','#173d6b'], aub:['#234f8d','#142d50'], maya:['#1a7a48','#104f32']
+};
+function walletPalette(bank) {
+  const key=String(bank||'').toLowerCase().replace(/[^a-z0-9 ]/g,'').trim();
+  return CARD_BRAND_COLORS[key] || ['#34373c','#26282d'];
+}
+function walletNetwork(network) {
+  const n=String(network||'').toLowerCase();
+  if(n==='mastercard') return '<span class="wallet-mastercard" aria-label="Mastercard"><i></i><i></i></span>';
+  return `<span class="wallet-network-name">${esc(({visa:'VISA',jcb:'JCB',amex:'AMEX',other:'CARD'})[n]||'CARD')}</span>`;
+}
+function walletCardMarkup(c) {
+  const [primary,secondary] = walletPalette(c.bank);
+  const light = ['metrobank','maybank','hsbc'].includes(String(c.bank).toLowerCase());
+  const s=computeCardStatus(c);
+  const dueText = isIsoDate(c.manualDueDate) ? fmtLong(new Date(c.manualDueDate+'T00:00:00')) : 'Set due date';
+  return `<article class="wallet-bank-card${light?' wallet-light-card':''}" style="--wallet-issuer:${primary};--wallet-issuer-dark:${secondary}" data-card-id="${esc(c.id)}">
+    <div class="wallet-bank-top"><div class="wallet-bank-title"><span class="wallet-issuer">${esc(c.bank)}</span><small>${esc(c.name)}</small></div>${walletNetwork(c.network)}</div>
+    <div class="wallet-bank-middle"><span>${c.last4?'•••• '+esc(c.last4):'Credit card'}</span><span class="wallet-due-status${s.paid?' is-paid':''}">${s.paid?'Paid':'Due '+esc(dueText)}</span></div>
+    <div class="wallet-bank-bottom"><div><small>Total due</small><strong>${money(s.currentDueSpent)}</strong></div><div class="wallet-bank-actions"><button type="button" data-wallet-action="edit" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.bank)} ${esc(c.name)}">Edit</button><button type="button" data-wallet-action="paid" data-id="${esc(c.id)}">${s.paid?'Payment details':'Mark paid'}</button></div></div>
+  </article>`;
+}
+function renderWalletCards() {
+  const all=(state.cards||[]).filter(c=>c.type!=='debit');
+  const sorted=all.slice().sort((a,b)=>String(a.manualDueDate||'9999').localeCompare(String(b.manualDueDate||'9999')));
+  const statuses=sorted.map(computeCardStatus);
+  const openCards=statuses.filter(c=>!c.paid);
+  const total=openCards.reduce((v,c)=>v+c.currentDueSpent,0);
+  if($('walletTotalDue'))$('walletTotalDue').textContent=money(total);
+  if($('walletCardCount'))$('walletCardCount').textContent=`${all.length} credit ${all.length===1?'card':'cards'}`;
+  if($('walletCount'))$('walletCount').textContent=`${all.length} saved`;
+  const upcoming=openCards.filter(c=>isIsoDate(c.manualDueDate)).sort((a,b)=>a.daysLeft-b.daysLeft)[0];
+  if($('walletNextDue'))$('walletNextDue').textContent=upcoming?`Next: ${esc(upcoming.bank)} · ${fmtShort(upcoming.dueDate)}`:'No upcoming payments';
+  if($('walletCards')) $('walletCards').innerHTML=sorted.length?sorted.map(walletCardMarkup).join(''):
+    '<div class="wallet-empty"><strong>No credit cards yet</strong><span>Add a card and enter its amount due. You can add multiple products from the same bank.</span><button class="primary" type="button" id="walletEmptyAdd">Add your first card</button></div>';
+}
+
 function renderSettings() {
   const cl = $('cardsList');
   if (cl) {
@@ -2731,13 +2774,13 @@ function bind() {
     const when = isIsoDate($('paidDate').value) ? $('paidDate').value : today();
     card.lastPaid = s.cutoffStr;
     card.paidOn = when;
-    save(); closePaidModal(); renderCardReminders();
+    save(); closePaidModal(); renderAll();
     toast(`${card.bank} marked as paid`);
   });
   on('paidUndo', 'click', () => {
     const card = state.cards.find(c => c.id === paidModalCardId); if (!card) { closePaidModal(); return; }
     card.lastPaid = ''; card.paidOn = '';
-    save(); closePaidModal(); renderCardReminders();
+    save(); closePaidModal(); renderAll();
     toast('Paid mark removed');
   });
   on('paidCancel', 'click', closePaidModal);
@@ -2832,7 +2875,7 @@ function bind() {
     expanded.tx = false; renderAll();
   });
 
-  if ($('btnManageCardsHome')) $('btnManageCardsHome').onclick = () => { location.hash = '#settings'; };
+  if ($('btnManageCardsHome')) $('btnManageCardsHome').onclick = () => { location.hash = '#expenses'; };
 
   on('typeSeg', 'click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -3381,18 +3424,32 @@ function bind() {
 
   on('cardForm', 'submit', e => {
     e.preventDefault();
-    const bank = $('cardBank') ? $('cardBank').value.trim() : '';
-    const name = $('cardName') ? $('cardName').value.trim() : '';
-    const statementDay = parseInt($('cardStmtDay') ? $('cardStmtDay').value : '') || 1;
-    const dueDaysAfter = parseInt($('cardDueDays') ? $('cardDueDays').value : '') || 21;
-    const id = $('cardId') ? $('cardId').value : '';
-    const type = cardModalType();
-
-    if (!bank || !name) return;
-    saveCard({ id, type, bank, name, statementDay, dueDaysAfter });
-    closeCardModal(); toast(type === 'debit' ? 'Debit card saved' : 'Credit card saved');
+    const bank=($('cardBank')?.value||'').trim();
+    const name=($('cardName')?.value||'').trim();
+    const network=$('cardNetwork')?.value||'visa';
+    const last4=($('cardLast4')?.value||'').trim();
+    const dueAmount=Number($('cardDueAmount')?.value);
+    const manualDueDate=$('cardManualDueDate')?.value||'';
+    if(!bank||!name||!isIsoDate(manualDueDate)||!Number.isFinite(dueAmount)||dueAmount<0) {toast('Enter a bank, card type, amount, and due date.');return;}
+    if(last4&&!/^\d{4}$/.test(last4)) {toast('The card number must be exactly four digits, or blank.');return;}
+    const id=$('cardId')?.value||'';
+    const existing=state.cards.find(c=>c.id===id);
+    // Changing due date or amount starts a new statement and resets its paid mark.
+    const resetPaid=existing&&(existing.manualDueDate!==manualDueDate||Number(existing.dueAmount)!==dueAmount);
+    saveCard({id,type:'credit',bank,name,network,last4,dueAmount,manualDueDate,
+      statementDay:existing?.statementDay||15,dueDaysAfter:existing?.dueDaysAfter||21,
+      lastPaid:resetPaid?'':(existing?.lastPaid||''),paidOn:resetPaid?'':(existing?.paidOn||'')});
+    closeCardModal();toast('Credit card saved');
   });
-
+  on('walletAddCard','click',()=>openCardModal(null));
+  on('walletDeleteCard','click',()=>{ const id=$('cardId')?.value; if(!id)return; if(confirm('Delete this credit card from Ledger?')){state.cards=state.cards.filter(c=>c.id!==id);save();closeCardModal();renderAll();toast('Card deleted');} });
+  on('walletCards','click',e=>{
+    if(e.target.closest('#walletEmptyAdd')){openCardModal(null);return;}
+    const button=e.target.closest('[data-wallet-action]');if(!button)return;
+    const c=state.cards.find(c=>c.id===button.dataset.id);if(!c)return;
+    if(button.dataset.walletAction==='edit')openCardModal(c);
+    if(button.dataset.walletAction==='paid')openPaidModal(c.id);
+  });
   on('cardsList', 'click', e => {
     const editBtn = e.target.closest('.edit-card-btn');
     if (editBtn) {
