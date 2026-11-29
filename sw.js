@@ -1,4 +1,4 @@
-const CACHE='ledger-v159-print-margins';
+const CACHE='ledger-v160-apple-pdf-export';
 const SHELL = [
   'index.html', 'styles.css', 'app.js', 'config.js', 'google-picker-config.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'

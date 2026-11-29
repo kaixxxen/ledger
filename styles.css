@@ -5371,3 +5371,32 @@ body .modal-backdrop,body .route-modal-overlay {
     max-width: 100% !important;
   }
 }
+
+
+/* Ledger v160 — Home heading parity + platform typography */
+/* Figtree on Android, Windows, Linux. Native platform UI font on Apple. */
+:root:not([data-apple-font="true"]){
+  --font-ui:'Figtree',system-ui,'Segoe UI',Arial,sans-serif;
+  --font-num:var(--font-ui);
+}
+:root[data-apple-font="true"]{
+  --font-ui:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  --font-num:var(--font-ui);
+}
+/* The user's text size continues to affect both headings consistently. */
+#page-home #cardRemindersSection .card-head h2,
+#page-home #homeUpcomingItineraries .home-upcoming-title{
+  font-family:var(--font-ui)!important;
+  font-size:var(--fs-md)!important;
+  font-weight:700!important;
+  letter-spacing:normal!important;
+  line-height:1.3!important;
+  color:var(--text)!important;
+  text-transform:none!important;
+  margin:0!important;
+}
+#page-home #cardRemindersSection .card-head,
+#page-home #homeUpcomingItineraries .home-upcoming-title{
+  min-height:26px!important;
+  margin-bottom:10px!important;
+}

@@ -5118,6 +5118,124 @@ function openRouteItinerarySummary(){
   }catch(err){console.error('Itinerary view error',err);toast('Could not show the itinerary. Please reopen the route.');}
 }
 
+
+// v160: Home-screen web apps cannot consistently invoke the native print UI.
+// Generate an actual PDF locally, without HTML screenshots, network, or Supabase.
+function ledgerUseDirectPdf(){
+  const standalone = navigator.standalone === true ||
+    !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  const mobile = /iPad|iPhone|iPod|Android/i.test(navigator.userAgent || '');
+  return standalone || mobile;
+}
+function ledgerPdfMake(route){
+  // A4 canvas, points. Keep margins independent of browser print settings.
+  const W=595.28,H=841.89,left=58,right=W-58,inner=right-left;
+  const pdfSafe=v=>String(v==null?'':v).normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g,'')
+    .replace(/[\u2013\u2014\u2212]/g,'-')
+    .replace(/[\u2018\u2019]/g,"'")
+    .replace(/[\u201c\u201d]/g,'"')
+    .replace(/[\u2022\u00b7]/g,' - ')
+    .replace(/[^\x20-\x7e]/g,'?');
+  const quote=v=>'('+pdfSafe(v).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)')+')';
+  const pages=[];let content='',y=H-65,number=0;
+  const put=s=>{content+=s+'\n';};
+  const text=(str,x,baseline,size=11,bold=false,color='0.11 0.11 0.12')=>{
+    put(`${color} rg BT /${bold?'F2':'F1'} ${size} Tf 1 0 0 1 ${x.toFixed(2)} ${baseline.toFixed(2)} Tm ${quote(str)} Tj ET`);
+  };
+  const line=(x1,y1,x2,y2,color='0.84 0.84 0.84')=>put(`${color} RG 0.7 w ${x1} ${y1} m ${x2} ${y2} l S`);
+  const start=()=>{
+    if(number)pages.push(content);
+    number++;content='';y=H-68;
+    text('TRIP OVERVIEW',left,y,9,true,'0.40 0.40 0.42');y-=26;
+    text(route.title||'Itinerary',left,y,23,true);y-=20;
+    text(route.destination||'Destination to be confirmed',left,y,11,false,'0.34 0.34 0.35');y-=17;
+    text(routeDateRange(route.startDate,route.endDate)||'Dates to be confirmed',left,y,10,false,'0.34 0.34 0.35');
+    y-=19;line(left,y,right,y);y-=29;
+  };
+  const wrap=(value,max=76)=>{
+    const result=[];
+    for(const originalLine of pdfSafe(value).split(/\n/)){
+      const tokens=originalLine.split(/\s+/).filter(Boolean);
+      let s='';for(let word of tokens){
+        while(word.length>max){if(s){result.push(s);s='';}result.push(word.slice(0,max));word=word.slice(max);}
+        if((s?s.length+1:0)+word.length>max){result.push(s);s=word;}else s+=(s?' ':'')+word;
+      }result.push(s);
+    }
+    return result.length?result:[''];
+  };
+  const entries=routeItinerarySummaryEntries(route);
+  start();
+  if(!entries.length){text('No tickets or stops yet.',left,y,12);y-=25;}
+  let prevDate='';
+  for(const entry of entries){
+    const date=entry.date||'Unscheduled';
+    const isNewDate=date!==prevDate;
+    const subtitle=[entry.sub,entry.note].filter(Boolean).join(' - ');
+    const titleLines=wrap(entry.title||'Untitled activity',70).slice(0,4);
+    const detailLines=subtitle?wrap(subtitle,78).slice(0,5):[];
+    const cardHeight=43+(titleLines.length-1)*15+detailLines.length*14;
+    const blockHeight=cardHeight+(isNewDate?43:0)+9;
+    if(y-blockHeight<71){start();prevDate='';}
+    if(date!==prevDate){
+      const formatted=isIsoDate(date)?new Date(date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',day:'numeric',month:'short',year:'numeric'}):date;
+      text(formatted,left,y,13,true);y-=29;
+      prevDate=date;
+    }
+    put(`0.975 0.975 0.975 rg ${left} ${(y-cardHeight+5).toFixed(2)} ${inner} ${cardHeight} re f`);
+    put(`0.87 0.87 0.87 RG 0.6 w ${left} ${(y-cardHeight+5).toFixed(2)} ${inner} ${cardHeight} re S`);
+    let at=y-12;
+    text(`${entry.kind==='ticket'?'Ticket':'Stop'}${entry.time?'  -  '+routeClockTime(entry.time):''}`,left+12,at,9,false,'0.35 0.35 0.36');at-=17;
+    for(const t of titleLines){text(t,left+12,at,11,true);at-=15;}
+    for(const t of detailLines){text(t,left+12,at,9,false,'0.38 0.38 0.4');at-=14;}
+    y-=cardHeight+12;
+  }
+  pages.push(content);
+  // Assemble standard PDF objects with true byte offsets (all generated text is ASCII).
+  const objs=[null];
+  const add=s=>{objs.push(s);return objs.length-1;};
+  const catalog=add('');const pagesRoot=add('');
+  const fontNormal=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  const fontBold=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+  const pids=[];
+  pages.forEach((stream,i)=>{
+    const footer=`0.52 0.52 0.52 rg BT /F1 8 Tf 1 0 0 1 ${left} 42 Tm ${quote('Prepared with Ledger')} Tj ET\n`+
+      `0.52 0.52 0.52 rg BT /F1 8 Tf 1 0 0 1 ${right-43} 42 Tm ${quote((i+1)+' / '+pages.length)} Tj ET\n`;
+    const commands=stream+footer;
+    const body=add(`<< /Length ${commands.length} >>\nstream\n${commands}endstream`);
+    const page=add(`<< /Type /Page /Parent ${pagesRoot} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${fontNormal} 0 R /F2 ${fontBold} 0 R >> >> /Contents ${body} 0 R >>`);
+    pids.push(page);
+  });
+  objs[catalog]=`<< /Type /Catalog /Pages ${pagesRoot} 0 R >>`;
+  objs[pagesRoot]=`<< /Type /Pages /Kids [${pids.map(i=>i+' 0 R').join(' ')}] /Count ${pids.length} >>`;
+  let output='%PDF-1.4\n%Ledger PDF\n';const offsets=[0];
+  for(let i=1;i<objs.length;i++){
+    offsets[i]=output.length;
+    output+=`${i} 0 obj\n${objs[i]}\nendobj\n`;
+  }
+  const startXref=output.length;
+  output+=`xref\n0 ${objs.length}\n0000000000 65535 f \n`;
+  for(let i=1;i<objs.length;i++)output+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+  output+=`trailer\n<< /Size ${objs.length} /Root ${catalog} 0 R >>\nstartxref\n${startXref}\n%%EOF`;
+  return new Blob([output],{type:'application/pdf'});
+}
+async function ledgerDownloadItineraryPdf(route,fileBase){
+  const blob=ledgerPdfMake(route);
+  const filename=(fileBase||'Itinerary')+'.pdf';
+  const file=new File([blob],filename,{type:'application/pdf'});
+  // Mobile web apps: native Share provides Save to Files and other PDF destinations.
+  if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:route.title||'Itinerary'});return;}
+    catch(err){if(err&&err.name==='AbortError')return;}
+  }
+  // Android/desktop/older iOS fallback. Revoke only after the download starts.
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=filename;
+  a.style.display='none';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  toast('PDF prepared. Find it in downloads or the Share sheet.');
+}
+
 function routeItinerarySummaryPrint(){
   const j=journeyById(activeJourneyId),sheet=$('routeItineraryPrintSheet');
   if(!j||!sheet){toast('Open an itinerary before exporting.');return;}
@@ -5148,7 +5266,15 @@ function routeItinerarySummaryPrint(){
   try{
     // Force style/layout to update before the native print compositor snapshots it.
     void sheet.offsetHeight;
-    window.print();
+    if (ledgerUseDirectPdf()) {
+      clean();
+      ledgerDownloadItineraryPdf(j, filename).catch(err => {
+        console.error('Itinerary PDF export error', err);
+        toast('Could not export this PDF. Try opening Ledger in a browser.');
+      });
+    } else {
+      window.print();
+    }
   }catch(err){clean();console.error('Itinerary PDF print error',err);toast('Unable to print. Please try again.');}
 }
 

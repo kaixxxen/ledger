@@ -1,15 +1,16 @@
-Ledger v159 — Itinerary PDF margins
-Baseline: v158.
+Ledger v160 — Home heading parity, Apple font, installed-app PDF export
 
-Replace only styles.css and sw.js in GitHub.
-No app.js or index.html changes; no Supabase SQL.
+Use v159 as the baseline.
+Replace app.js, styles.css and sw.js in GitHub. No changes to index.html, Supabase or configs.
 
-PRINT CHANGES
-- Standard A4 page with 20 mm top/bottom and 19 mm left/right CSS page margins on each printed page.
-- Additional 2 mm content inset and white paper background.
-- Applies only when printing the itinerary; app UI remains unchanged.
-- Uses @page margins so later pages have the same margins, not just page one.
+Changes:
+- Upcoming Itineraries heading matches credit-card payments heading.
+- Apple operating systems use native system font; others retain Figtree.
+- Installed PWA or mobile PDF button creates a downloadable/shareable A4 PDF (local, no server needed).
+- Desktop browser keeps the existing detailed HTML print layout with margins.
+- Generated mobile PDF uses a simplified text/timeline layout, not a screenshot of the preview. Rare non-Latin characters may be substituted in the built-in PDF font.
+- Data remains private in browser; the PDF is generated client-side.
 
-Export from Itinerary > Trip itinerary > Print/Save as PDF.
-The browser/OS may apply its own paper size, margins, or headers/footers.
-For the intended layout, use A4 and Default margins; optional browser headers/footers can be disabled.
+On iOS PWA: tap PDF, then choose Save to Files via the system Share sheet.
+On Android PWA: tap PDF, then share/download (depending on browser).
+On desktop: tap PDF and choose Save as PDF from print dialog.
