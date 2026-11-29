@@ -119,6 +119,7 @@ let selectedSplitParticipants = [];
 let pendingParticipants = [];
 let creatingTrip = false;
 let paidModalCardId = null;
+let paidModalMonthStatus = null;
 
 // ---- shared bills / permanent Ledger ID ----
 let profile = null;            // { code, nick } - permanent Ledger ID issued by the server
@@ -845,7 +846,7 @@ function renderAll() {
     el.textContent = view.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   });
 
-  const homeMonth=document.querySelector('#page-home > .top .mnav');if(homeMonth)homeMonth.hidden=true;
+  const homeMonth=document.querySelector('#page-home > .top .mnav');if(homeMonth)homeMonth.hidden=false;
   if ($('homeGreeting')) {
     // Only a nickname sets the personal greeting; never substitute an email address.
     const nickname = String(state.nickname || '').trim();
@@ -1025,13 +1026,46 @@ function renderUpcomingItineraryCountdowns(){
     const j=journeyById(activeJourneyId);if(j){loadJourneyExtras(j).then(()=>renderJourneys()).catch(()=>{});}
   });}
 }
+// Home month navigation is based on the date the bank payment is DUE, not
+// simply the statement date. This keeps the hero and payment list in sync.
+// Previous/future months use recorded purchases; a legacy manually entered
+// starting due applies to the current statement only, never every month.
+function homeCardDuesForMonth(card, selected=view) {
+  const year=selected.getFullYear(), month=selected.getMonth();
+  const monthKey=`${year}-${pad(month+1)}`;
+  const now=new Date();
+  const currentStatement=currentStatementDate(card,now);
+  const candidates=[];
+  // The deadline can be as many as 90 days after a statement, so check
+  // several earlier statement months as well as the selected month.
+  for(let offset=-4;offset<=1;offset++) {
+    const date=new Date(year,month+offset,1);
+    const statement=statementForMonth(card.statementDay||1,date.getFullYear(),date.getMonth());
+    const due=creditCardDueDate(statement,card.dueDaysAfter||21,state.cur==='₱');
+    if(!due || due.slice(0,7)!==monthKey)continue;
+    const cycle=walletCycleAmounts(card,statement);
+    const initial=statement===currentStatement?Math.max(0,Number(card.dueAmount)||0):0;
+    const amount=Math.round((cycle.current+initial)*100)/100;
+    const paid=!!card.lastPaid && card.lastPaid===due;
+    const parsed=new Date(due+'T00:00:00');
+    const todayZero=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    candidates.push({...card, dueDate:parsed, cutoffDate:new Date(statement+'T00:00:00'),
+      cutoffStr:due, paid, currentDueSpent:amount, nextCycleSpent:0,
+      daysLeft:Math.round((parsed-todayZero)/86400000), statementDate:statement});
+  }
+  return candidates;
+}
+function homeMonthCardStatuses() {
+  return (state.cards||[]).filter(c=>c&&c.type!=='debit')
+    .flatMap(c=>homeCardDuesForMonth(c));
+}
 function renderHome() {
   // v133: No new transaction logging. Home reflects manually entered credit-card dues.
-  const credit=(state.cards||[]).filter(c=>c.type!=='debit').map(computeCardStatus);
+  const credit=homeMonthCardStatuses();
   const open=credit.filter(c=>!c.paid);
   const outstanding=open.reduce((s,c)=>s+c.currentDueSpent,0);
   const soon=open.filter(c=>c.daysLeft<=7).reduce((s,c)=>s+c.currentDueSpent,0);
-  const upcoming=open.filter(c=>isIsoDate(c.manualDueDate)).sort((a,b)=>a.daysLeft-b.daysLeft)[0];
+  const upcoming=open.slice().sort((a,b)=>a.daysLeft-b.daysLeft)[0];
   if($('leftLabel'))$('leftLabel').textContent='Total credit card due';
   if($('left')) { $('left').textContent=money(outstanding); $('left').classList.remove('neg'); }
   if($('inc'))$('inc').textContent=String(credit.length);
@@ -1232,8 +1266,9 @@ function renderCardReminders() {
     el.innerHTML = '<p class="muted">No credit cards added yet.</p>';
     return;
   }
-  const statuses = creditCards.map(computeCardStatus)
+  const statuses = homeMonthCardStatuses()
     .sort((a,b)=>(a.paid-b.paid)||(a.daysLeft-b.daysLeft));
+  if(!statuses.length) { el.innerHTML='<p class="muted">No credit-card payments due this month.</p>'; return; }
   el.innerHTML = limited('reminders', statuses).map(c => {
     const badge = dueBadge(c);
     const dueDate = c.dueDate instanceof Date && !isNaN(c.dueDate) ? fmtLong(c.dueDate) : 'Not set';
@@ -1252,12 +1287,13 @@ function renderCardReminders() {
 }
 
 /* ---------- Mark as paid modal ---------- */
-function openPaidModal(cardId) {
+function openPaidModal(cardId, fromHomeMonth=false) {
   const card = (state.cards || []).find(c => c.id === cardId);
   if (!card || !$('markPaidModal')) return;
-  const s = computeCardStatus(card);
+  const s = (fromHomeMonth ? homeCardDuesForMonth(card)[0] : null) || computeCardStatus(card);
   const badge = dueBadge(s);
   paidModalCardId = cardId;
+  paidModalMonthStatus = fromHomeMonth ? s : null;
 
   $('paidModalTitle').textContent = s.paid ? 'Payment details' : 'Mark as paid';
   $('paidBank').textContent = card.bank;
@@ -1278,6 +1314,7 @@ function openPaidModal(cardId) {
 function closePaidModal() {
   if ($('markPaidModal')) $('markPaidModal').hidden = true;
   paidModalCardId = null;
+  paidModalMonthStatus = null;
 }
 
 function ensureOption(sel, val) {
@@ -3257,18 +3294,18 @@ function bind() {
   // credit card: open the "Mark as paid" sheet
   on('cardReminders', 'click', e => {
     const item = e.target.closest('.card-reminder-item'); if (!item) return;
-    openPaidModal(item.dataset.id);
+    openPaidModal(item.dataset.id,true);
   });
   on('cardReminders', 'keydown', e => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const item = e.target.closest('.card-reminder-item'); if (!item) return;
-    e.preventDefault(); openPaidModal(item.dataset.id);
+    e.preventDefault(); openPaidModal(item.dataset.id,true);
   });
 
   on('paidForm', 'submit', e => {
     e.preventDefault();
     const card = state.cards.find(c => c.id === paidModalCardId); if (!card) { closePaidModal(); return; }
-    const s = computeCardStatus(card);
+    const s = paidModalMonthStatus || computeCardStatus(card);
     const when = isIsoDate($('paidDate').value) ? $('paidDate').value : today();
     card.lastPaid = s.cutoffStr;
     card.paidOn = when;

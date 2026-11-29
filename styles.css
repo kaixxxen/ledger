@@ -5180,3 +5180,15 @@ body [id].route-modal-overlay .route-modal-card {
   height:auto !important;min-height:0 !important;max-height:75dvh !important;
   overflow-y:auto !important;overflow-x:hidden !important;
 }
+
+/* v156: restore the Home billing-month picker (v153 hid it). */
+#page-home > .top .mnav {display:flex!important;min-width:0;align-items:center;flex:none;}
+#page-home > .top .mnav .monthLabel{min-width:102px;white-space:nowrap;text-align:center;}
+#page-home > .top #homeGreeting{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+@media(max-width:420px){
+ #page-home > .top{gap:6px;}
+ #page-home > .top .mnav{gap:0;padding:1px;}
+ #page-home > .top .mnav .monthLabel{min-width:92px;font-size:var(--fs-xs);}
+ #page-home > .top .mnav button.icon{width:28px;height:30px;flex-basis:28px;}
+ #page-home #homeGreeting{font-size:calc(24px * var(--fs-scale))!important;}
+}
