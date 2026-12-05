@@ -5455,3 +5455,67 @@ input,select,textarea,button{letter-spacing:inherit;}
 .friend-empty strong{color:var(--text);font-size:var(--fs-base);font-weight:650;}
 
 #newParticipantName,#routeParticipantInput,#friendNickInput,#friendLookupInput{padding-inline:14px!important;}
+
+/* v166 — minimal itinerary surfaces and fixed-scale mobile interaction. */
+html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea,[contenteditable="true"]),
+#app :is(input,select,textarea),#auth :is(input,select,textarea),.modal-backdrop :is(input,select,textarea),#routeEditorOverlay #journeyEditor .route-fields-row select{font-size:max(16px,var(--fs-base))!important;}
+#app #journeyOverview .route-list-toolbar{margin:4px 0 12px!important;gap:12px;}
+#app #journeyOverview .list-count{font-size:var(--fs-base);font-weight:650;}
+#app #journeyOverview .bill-sort-bar select{min-height:42px;max-width:100%;padding:8px 30px 8px 12px;}
+#app #journeyList.has-items{padding:0!important;border-radius:var(--radius-lg);overflow:hidden;}
+#app #journeyList .journey-tile{padding:14px 16px!important;border-radius:0!important;gap:5px!important;min-height:76px!important;}
+#app #journeyList .journey-tile .bill-card-left{gap:10px!important;}
+#app #journeyList .journey-tile .journey-tile-icon{background:transparent!important;width:34px!important;height:38px!important;min-width:34px!important;min-height:38px!important;flex:0 0 34px!important;}
+#app #journeyList .journey-tile .bill-name-row{align-items:baseline;gap:4px 8px!important;}
+#app #journeyList .journey-tile .route-card-address{line-height:1.45!important;}
+#app #journeyList .journey-tile .bill-pin-btn{background:transparent!important;border:0!important;width:30px!important;min-width:30px!important;flex-basis:30px!important;}
+#app #journeyList .journey-tile .bill-drag-handle{width:26px!important;min-width:26px!important;flex-basis:26px!important;}
+/* Trip metadata above one simple action surface, no nested panels. */
+#app #page-journeys #journeyDetail .route-detail-header{margin:0 0 10px!important;}
+#app #page-journeys #journeyDetail .route-detail-actions>.route-icon-btn{background:transparent!important;border-color:transparent!important;box-shadow:none!important;}
+#app #page-journeys #journeyDetail .route-overview-card{border:0!important;background:transparent!important;overflow:visible!important;box-shadow:none!important;margin:0 0 24px!important;border-radius:0!important;}
+#app #page-journeys #journeyDetail .route-overview-main{display:grid!important;gap:7px!important;background:transparent!important;padding:2px 4px 16px!important;}
+#app #page-journeys #journeyDetail .route-overview-meta{gap:9px;align-items:flex-start;}
+#app #page-journeys #journeyDetail .route-overview-meta p{color:var(--muted)!important;font-size:var(--fs-base)!important;line-height:1.45!important;}
+#journeyDetail .route-meta-icon{width:18px;height:18px;flex:none;color:var(--muted);margin-top:2px;}
+#app #page-journeys #journeyDetail .route-overview-stats-two{grid-template-columns:minmax(0,1fr) minmax(0,.9fr)!important;border:1px solid var(--line)!important;border-radius:var(--radius-lg)!important;overflow:hidden!important;background:var(--card)!important;min-height:0!important;}
+#app #page-journeys #journeyDetail .route-overview-stats-two>.route-cost-summary-trigger,#app #page-journeys #journeyDetail .route-overview-stats-two>.route-itinerary-summary-trigger{min-height:76px!important;padding:14px 16px!important;gap:4px!important;align-items:flex-start!important;text-align:left!important;}
+#app #page-journeys #journeyDetail .route-overview-stats-two>.route-itinerary-summary-trigger{align-items:center!important;text-align:center!important;}
+#app #page-journeys #journeyDetail .route-overview-stats-two strong{white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;text-overflow:clip!important;line-height:1.35!important;}
+#app #page-journeys #journeyDetail .route-overview-stats-two>.route-cost-summary-trigger strong{font-size:var(--fs-lg)!important;font-variant-numeric:tabular-nums;}
+#app #page-journeys #journeyDetail .route-overview-stats-two>.route-itinerary-summary-trigger strong{display:flex!important;align-items:center;justify-content:center;gap:5px;font-size:var(--fs-base)!important;font-weight:650!important;}
+#app #page-journeys #journeyDetail .route-overview-stats-two>.route-itinerary-summary-trigger .route-meta-icon{width:16px;height:16px;margin:0;color:var(--muted);}
+#app #journeyDetail .journey-content-head{flex-wrap:wrap!important;gap:8px!important;margin:0 0 12px!important;}
+#app #journeyDetail .journey-content-head h3{flex:1 1 90px!important;font-size:var(--fs-lg)!important;}
+#app #journeyDetail .route-mini-sort select{min-height:42px;height:auto;min-width:90px;max-width:135px;padding:8px 28px 8px 10px;}
+#app #journeyDetail .route-itinerary-archive-btn{width:42px;height:42px;min-width:42px;box-shadow:none;}
+#app #journeyDetail #journeyItineraryTabs{background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;padding:0!important;gap:20px!important;margin:0 0 12px!important;box-shadow:none!important;}
+#app #journeyDetail #journeyItineraryTabs button{flex:1;min-height:44px;border-radius:0!important;background:transparent!important;box-shadow:none!important;border:0!important;border-bottom:2px solid transparent!important;margin-bottom:-1px;white-space:normal;line-height:1.4;padding:9px 4px!important;font-size:var(--fs-base);}
+#app #journeyDetail #journeyItineraryTabs button.on{color:var(--text)!important;border-bottom-color:var(--text)!important;font-weight:700;}
+#app #journeyDetail #journeyStops{display:grid;gap:0!important;min-width:0;}
+#app #journeyDetail #journeyStops.route-ticket-list{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden;}
+#app #journeyDetail #journeyStops .route-ticket-itinerary{display:flex!important;align-items:center!important;gap:10px!important;margin:0!important;padding:14px 16px!important;border:0!important;border-radius:0!important;background:transparent!important;min-height:72px!important;box-shadow:none!important;}
+#app #journeyDetail #journeyStops .route-ticket-itinerary+.route-ticket-itinerary{border-top:1px solid var(--line)!important;}
+#app #journeyDetail #journeyStops .route-ticket-icon{background:transparent!important;width:32px;height:36px;flex:0 0 32px;}
+#app #journeyDetail #journeyStops .route-ticket-main strong{font-size:var(--fs-base)!important;}
+#app #journeyDetail #journeyStops .route-ticket-main small{opacity:1;color:var(--muted);font-size:var(--fs-sm);}
+#app #journeyDetail #journeyStops .route-ticket-row-price{font-size:var(--fs-sm);font-weight:650;font-variant-numeric:tabular-nums;line-height:1.4;max-width:40%;overflow-wrap:anywhere;text-align:right;flex:0 1 auto;}
+#app #journeyDetail #journeyStops .journey-day-label{padding:16px 4px 9px!important;font-size:var(--fs-sm);font-weight:650;color:var(--muted);}
+#app #journeyDetail #journeyStops .journey-day-label:first-child{padding-top:4px!important;}
+#app #journeyDetail #journeyStops .journey-stop{padding:0!important;margin:0!important;border:1px solid var(--line)!important;border-radius:var(--radius-lg)!important;background:var(--card)!important;box-shadow:none!important;}
+#app #journeyDetail #journeyStops .journey-stop+.journey-stop{margin-top:8px!important;}
+#app #journeyDetail #journeyStops .route-stop-card-content{display:flex!important;align-items:flex-start!important;gap:12px!important;padding:16px!important;}
+#app #journeyDetail #journeyStops .route-stop-cover{width:52px!important;height:52px!important;flex:0 0 52px;min-width:0;border-radius:var(--radius-md);overflow:hidden;}
+#app #journeyDetail #journeyStops .journey-stop-main{gap:4px;}
+#app #journeyDetail #journeyStops .journey-stop-main strong{font-size:var(--fs-base)!important;}
+#app #journeyDetail #journeyStops .journey-stop-main p{white-space:pre-wrap!important;}
+#app #journeyDetail #journeyStops .journey-stop-right{align-self:center;display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:35%;}
+#app #journeyDetail #journeyStops .journey-stop-edit svg{width:14px;height:14px;}
+#app #journeyDetail #journeyStops .route-subempty{padding:24px 16px!important;background:transparent!important;border:1px dashed var(--line)!important;border-radius:var(--radius-lg)!important;opacity:1;color:var(--muted);}
+@media(max-width:390px){
+  #app #journeyList .journey-tile{padding:12px!important;}
+  #app #page-journeys #journeyDetail .route-overview-stats-two>.route-cost-summary-trigger,#app #page-journeys #journeyDetail .route-overview-stats-two>.route-itinerary-summary-trigger{padding:12px!important;}
+  #app #journeyDetail #journeyStops .route-ticket-itinerary,#app #journeyDetail #journeyStops .route-stop-card-content{padding:12px!important;gap:9px!important;}
+  #app #journeyDetail #journeyStops .route-stop-cover{width:40px!important;height:40px!important;flex-basis:40px;}
+}

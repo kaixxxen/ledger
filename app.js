@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// v165: Satoshi remains the non-Apple font; friends, spacing, and icon refresh added.
+// v166: compact itineraries and fixed-scale mobile viewport.
 // iPadOS can identify as Macintosh, so detect touch-capable Mac-like devices too.
 try {
   const platformName = String(navigator.platform || '');
@@ -5382,16 +5382,17 @@ function renderJourneys(){
   const tickets=sortedRouteTickets(j,itineraryArchiveOpen);
   const ticketHtml=tickets.length?tickets.map(t=>{
     const top=[t.place,t.route?`(${t.route})`:''].filter(Boolean).join(' ')||t.name;
-    const subtitle=[routeCardDate(t.date),t.time?routeClockTime(t.time):'',ticketMoney(t.cost||0)].filter(Boolean).join(' · ');
-    return `<article class="route-ticket-itinerary${t.archived?' is-archived':''}" data-ticket-id="${esc(t.id)}" tabindex="0" role="button" aria-label="Ticket ${esc(top)}"><span class="route-ticket-icon" aria-hidden="true">${ticketIcon(t.category)}</span><div class="route-ticket-main"><strong title="${esc(top)}">${esc(top)}</strong><small title="${esc(subtitle)}">${esc(subtitle||'Schedule not set')}</small></div></article>`;
+    const subtitle=[routeCardDate(t.date),t.time?routeClockTime(t.time):''].filter(Boolean).join(' · ');
+    return `<article class="route-ticket-itinerary${t.archived?' is-archived':''}" data-ticket-id="${esc(t.id)}" tabindex="0" role="button" aria-label="Ticket ${esc(top)}"><span class="route-ticket-icon" aria-hidden="true">${ticketIcon(t.category)}</span><div class="route-ticket-main"><strong title="${esc(top)}">${esc(top)}</strong><small title="${esc(subtitle)}">${esc(subtitle||'Schedule not set')}</small></div><strong class="route-ticket-row-price">${ticketMoney(t.cost||0)}</strong></article>`;
   }).join(''):`<div class="journey-empty route-subempty">${itineraryArchiveOpen?'No archived tickets.':'No tickets yet. Tap + to add one.'}</div>`;
   const stopHtml=ordered.length?ordered.map((p,i)=>{
     const dateLabel=routeStopSchedule(p);
     const summary=[p.location,p.transport].filter(Boolean).join(' · ');
+    const byDate=(lsGet(stopSortKey())||'date')==='date';
     const last=i>0&&ordered[i-1].date!==p.date;
     const photos=stopPhotoUrls(p);
     const travelerNames=Array.isArray(p.travelerIds)?p.travelerIds.map(id=>{const member=journeyMembers.find(m=>m.user_id===id);return member?(user&&member.user_id===user.id?displayName():member.display_name||'Traveler')+(member.user_id===j.ownerId?' (Owner)':''):'Traveler';}):[];
-    return `${i===0||last?`<div class="journey-day-label">${esc(routeStopDisplayDate(p.date)||'Unscheduled')}</div>`:''}<article class="journey-stop${photos.length?' has-photo':''}${p.archived?' is-archived':''}" data-stop-id="${esc(p.id)}" tabindex="0" role="button" aria-label="View ${esc(p.title)}">${photos.length?`<div class="route-stop-cover"><img src="${esc(photos[0])}" alt="${esc(p.title)}" loading="lazy"><span class="route-stop-photo-count">${photos.length>1?`${photos.length} photos`:'Photo'}</span></div>`:''}<div class="route-stop-card-content"><div class="journey-stop-main"><div class="journey-stop-meta">${esc(JTYPE[p.type]||'Place')} · ${esc(dateLabel||'Time not set')}</div><strong>${esc(p.title)}</strong>${summary?`<small>${esc(summary)}</small>`:''}${p.notes?`<p>${esc(p.notes)}</p>`:''}${travelerNames.length?`<small>${dimensionalIcon('person')} ${esc(travelerNames.join(', '))}</small>`:''}</div><div class="journey-stop-right"><strong>${money(p.cost)}</strong><span class="journey-stop-edit">${journeyOwner(j)?'Details':'View'}</span></div></div></article>`;
+    return `${byDate&&(i===0||last)?`<div class="journey-day-label">${esc(routeStopDisplayDate(p.date)||'Unscheduled')}</div>`:''}<article class="journey-stop${photos.length?' has-photo':''}${p.archived?' is-archived':''}" data-stop-id="${esc(p.id)}" tabindex="0" role="button" aria-label="View ${esc(p.title)}"><div class="route-stop-card-content">${photos.length?`<div class="route-stop-cover"><img src="${esc(photos[0])}" alt="${esc(p.title)}" loading="lazy"></div>`:''}<div class="journey-stop-main"><div class="journey-stop-meta">${esc(JTYPE[p.type]||'Place')} · ${esc(dateLabel||'Time not set')}</div><strong>${esc(p.title)}</strong>${summary?`<small>${esc(summary)}</small>`:''}${p.notes?`<p>${esc(p.notes)}</p>`:''}${travelerNames.length?`<small>${dimensionalIcon('person')} ${esc(travelerNames.join(', '))}</small>`:''}</div><div class="journey-stop-right"><strong>${money(p.cost)}</strong><span class="journey-stop-edit" aria-hidden="true">${LIST_CHEVRON}</span></div></div></article>`;
   }).join(''):`<div class="journey-empty route-subempty">${itineraryArchiveOpen?'No archived stops.':'No stops yet. Tap + to add one.'}</div>`;
   const tab=itineraryTab();
   const sortOpts=[['date','Date'],['name','Name'],['price','Price']];
@@ -5408,6 +5409,8 @@ function renderJourneys(){
   const tabCounts={tickets:(j.tickets||[]).filter(t=>!!t.archived===itineraryArchiveOpen).length,stops:(j.stops||[]).filter(p=>!!p.archived===itineraryArchiveOpen).length};
   $$('#journeyItineraryTabs button').forEach(b=>{b.textContent=`${b.dataset.v==='tickets'?'Tickets':'Stops'} (${tabCounts[b.dataset.v]})`;});
   setSeg('journeyItineraryTabs',tab);
+  $('journeyStops').classList.toggle('route-ticket-list',tab==='tickets'&&tickets.length>0);
+  $('journeyStops').classList.toggle('route-stop-list',tab==='stops'&&ordered.length>0);
   $('journeyStops').innerHTML=tab==='tickets'?ticketHtml:stopHtml;
   $$('#journeyStops .route-ticket-itinerary').forEach(card=>{const t=routeTicketById(card.dataset.ticketId);if(!t)return;attachLongPress(card,e=>routeTicketActionMenu(t));});
   $$('#journeyStops .journey-stop[data-stop-id]').forEach(card=>{const stop=j.stops.find(p=>String(p.id)===String(card.dataset.stopId));if(stop)attachLongPress(card,()=>routeStopActionMenu(stop));});
@@ -6058,5 +6061,21 @@ function installLedgerDockIcons() {
 }
 installLedgerDockIcons();
 
+// v166: stop viewport pinch and double-tap zoom in supported browsers.
+// Keep normal scrolling, native field editing, text selection and single-finger drag.
+function installFixedViewport(){
+  const cancelZoom=e=>{if(e.cancelable)e.preventDefault();};
+  ['gesturestart','gesturechange'].forEach(type=>document.addEventListener(type,cancelZoom,{passive:false}));
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1)cancelZoom(e);},{passive:false});
+  // Safari can auto-zoom small editable controls: enforce the minimum even
+  // for dynamically generated inputs with legacy component-specific styles.
+  document.addEventListener('focusin',e=>{
+    const field=e.target;
+    if(field.matches?.('input:not([type=checkbox]):not([type=radio]),select,textarea,[contenteditable=true]')&&parseFloat(getComputedStyle(field).fontSize)<16){
+      field.style.setProperty('font-size','16px','important');
+    }
+  },true);
+}
+installFixedViewport();
 boot();
 })();

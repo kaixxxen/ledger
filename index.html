@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -303,7 +303,7 @@
     <div id="journeyOverview">
       <div class="bill-list-toolbar route-list-toolbar">
         <div class="list-overview"><strong id="routeListCount" class="list-count"></strong><span class="list-order-hint">Pinned first · Drag to reorder</span></div>
-        <div class="bill-sort-bar"><label for="routeSortSelect">Sort</label><select id="routeSortSelect" aria-label="Sort routes"><option value="manual">Custom order</option><option value="date">Trip date</option><option value="az">Name: A–Z</option><option value="za">Name: Z–A</option><option value="newest">Newest first</option></select></div>
+        <div class="bill-sort-bar"><label class="sr-only" for="routeSortSelect">Sort itineraries</label><select id="routeSortSelect" aria-label="Sort routes"><option value="manual">Custom order</option><option value="date">Trip date</option><option value="az">Name: A–Z</option><option value="za">Name: Z–A</option><option value="newest">Newest first</option></select></div>
       </div>
       <div id="journeyList" class="journey-list bills-list"></div>
     </div>
@@ -326,14 +326,14 @@
           <button id="journeyDelete" type="button" hidden aria-label="Delete Route">Delete</button>
         </div>
       </div>
-      <section class="route-overview-card" aria-label="Route overview">
+      <section class="route-overview-card" aria-label="Trip overview">
         <div class="route-overview-main" id="journeyOverviewMain">
-          <div class="route-overview-meta"><svg class="ld-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ld-place"/></svg><p id="journeyDetailSubtitle" class="route-overview-destination"></p></div>
-          <div class="route-overview-meta"><svg class="ld-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ld-calendar"/></svg><p id="journeyHeroDate" class="route-overview-date"></p></div>
+          <div class="route-overview-meta"><svg class="route-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><p id="journeyDetailSubtitle" class="route-overview-destination"></p></div>
+          <div class="route-overview-meta"><svg class="route-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/></svg><p id="journeyHeroDate" class="route-overview-date"></p></div>
         </div>
         <div class="route-overview-stats route-overview-stats-two">
           <button id="journeyCostSummaryOpen" type="button" class="route-cost-summary-trigger" aria-label="View estimated individual costs and expense breakdown"><small>Estimated total cost</small><strong id="journeyTotal"></strong></button>
-          <button id="routeItinerarySummaryOpen" type="button" class="route-itinerary-summary-trigger" aria-label="View complete itinerary" aria-haspopup="dialog" aria-controls="routeItinerarySummaryOverlay"><small>Trip overview</small><strong>View itinerary <svg class="ld-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ld-arrow"/></svg></strong></button>
+          <button id="routeItinerarySummaryOpen" type="button" class="route-itinerary-summary-trigger" aria-label="View complete itinerary" aria-haspopup="dialog" aria-controls="routeItinerarySummaryOverlay"><strong>View itinerary <svg class="route-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 17 10-10M8 7h9v9"/></svg></strong></button>
         </div>
       </section>
       <div class="route-linked-bill" id="journeyLinkedBill" hidden></div>
@@ -637,7 +637,7 @@
       <div>
         <div class="who">Made by Eric S.</div>
         <p>Hi, I'm Eric, the maker of Ledger. I built it as a calm, clutter-free way to keep track of everyday spending.</p>
-        <p class="fine">Ledger · Version 2.7 · Build 165</p>
+        <p class="fine">Ledger · Version 2.8 · Build 166</p>
       </div>
     </div>
       </div>
@@ -1116,6 +1116,7 @@
   </button>
 </nav>
 
+<datalist id="friendNicknameSuggestions"></datalist>
 <div class="toast" id="toast" hidden></div>
 
 <script>
