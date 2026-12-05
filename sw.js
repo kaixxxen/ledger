@@ -1,4 +1,4 @@
-const CACHE='ledger-v167-private-nicknames-glacial';
+const CACHE='ledger-v169-google-sans-flex';
 const SHELL = [
   'index.html', 'styles.css', 'app.js', 'config.js', 'google-picker-config.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'
@@ -61,7 +61,7 @@ self.addEventListener('fetch', e => {
     e.respondWith(networkFirst(req, req.mode === 'navigate' ? 'index.html' : null));
     return;
   }
-  const isFont = url.hostname === 'cdn.jsdelivr.net' && url.pathname.startsWith('/npm/typeface-glacial-indifference@1.1.14/files/') && req.destination === 'font';
+  const isFont = (url.hostname === 'fonts.googleapis.com' && url.pathname === '/css2') || (url.hostname === 'fonts.gstatic.com' && req.destination === 'font');
   const isAuthLib = url.hostname === 'cdn.jsdelivr.net' && url.pathname.startsWith('/npm/@supabase/');
   if (isFont || isAuthLib) e.respondWith(cacheFirst(req));
 });

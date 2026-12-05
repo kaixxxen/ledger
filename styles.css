@@ -1,11 +1,8 @@
-/* v167: OFL Glacial Indifference; pinned hosted webfonts, Regular is the base. */
-@font-face{font-family:"Glacial Indifference";font-style:normal;font-weight:400;font-display:swap;src:url("https://cdn.jsdelivr.net/npm/typeface-glacial-indifference@1.1.14/files/glacial-indifference-400.woff2") format("woff2");}
-@font-face{font-family:"Glacial Indifference";font-style:normal;font-weight:700;font-display:swap;src:url("https://cdn.jsdelivr.net/npm/typeface-glacial-indifference@1.1.14/files/glacial-indifference-700.woff2") format("woff2");}
-@font-face{font-family:"Glacial Indifference";font-style:italic;font-weight:400;font-display:swap;src:url("https://cdn.jsdelivr.net/npm/typeface-glacial-indifference@1.1.14/files/glacial-indifference-400italic.woff2") format("woff2");}
+/* v169: Google Sans Flex for all platforms; regular weight is the base. */
 /* =====================================================================
    Ledger · design system
    - One set of tokens (colour, type, radius, spacing, shadow) used everywhere
-   - Fonts: Glacial Indifference on every platform.
+   - Fonts: Google Sans Flex on every platform; system font fallback.
             Financial figures request tabular numerals where supported.
    - Text size: every font size is multiplied by --fs-scale (Settings → Text size).
                 The original sizes are the minimum (scale 1).
@@ -47,7 +44,7 @@
   --fs-hero:calc(32px * var(--fs-scale));
 
   /* font stacks */
-  --font-ui:"Glacial Indifference",system-ui,"Segoe UI",Arial,sans-serif;
+  --font-ui:"Google Sans Flex",system-ui,"Segoe UI",Arial,sans-serif;
   --font-num:var(--font-ui);
 
   /* radii */
@@ -68,9 +65,9 @@
 }
 :root[data-theme="light"]{ color-scheme:light; }
 
-/* Apple platforms use their native SF Pro system typeface. */
+/* All platforms share the same font stack. */
 :root[data-apple-font="true"]{
-  --font-ui:"Glacial Indifference",system-ui,"Segoe UI",Arial,sans-serif;
+  --font-ui:"Google Sans Flex",system-ui,"Segoe UI",Arial,sans-serif;
   --font-num:var(--font-ui);
 }
 
@@ -5477,7 +5474,7 @@ body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):no
 }
 
 /* v167: keep keyboard focus and selection states; no decorative mouse-hover fills. */
-:root,:root[data-apple-font="true"]{--font-ui:"Glacial Indifference",system-ui,"Segoe UI",Arial,sans-serif;--font-num:var(--font-ui);}
+:root,:root[data-apple-font="true"]{--font-ui:"Google Sans Flex",system-ui,"Segoe UI",Arial,sans-serif;--font-num:var(--font-ui);}
 body{font-weight:400;font-feature-settings:normal;}
 .friend-item-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;}
 .friend-edit-btn,.friend-delete-btn{min-height:38px;height:auto;min-width:0;padding:9px 12px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg);font-size:var(--fs-sm);line-height:1.4;font-weight:600;}

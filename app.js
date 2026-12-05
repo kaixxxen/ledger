@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// v167: private friend aliases and unified Glacial Indifference typography.
+// v169: Google Sans Flex typography on all platforms; existing friend aliases retained.
 
 
 const CFG = window.LEDGER_CONFIG || {};
