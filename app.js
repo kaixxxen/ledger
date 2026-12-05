@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// v163: Apple retains the native system font; other platforms use Satoshi.
+// v164: Apple retains the native system font; other platforms use Satoshi.
 // iPadOS can identify as Macintosh, so detect touch-capable Mac-like devices too.
 try {
   const platformName = String(navigator.platform || '');
@@ -80,6 +80,8 @@ function getCategoryColor(catName) {
 
 const METHOD_LABEL = { cash: 'Cash', debit: 'Debit card', card: 'Credit card' };
 const PAGES = ['home','expenses','split','journeys','settings'];
+
+const dimensionalIcon = name => `<svg class="ld-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ld-${name}"/></svg>`;
 
 const $  = id => document.getElementById(id);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -432,7 +434,7 @@ function showActionSheet(title, sub, buttons) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `action-sheet-btn ${btn.danger ? 'danger-btn' : ''}`;
-    b.textContent = btn.text;
+    if (btn.icon) { b.innerHTML = dimensionalIcon(btn.icon); const label=document.createElement('span'); label.textContent=btn.text; b.appendChild(label); } else b.textContent = btn.text;
     b.onclick = () => {
       modal.hidden = true;
       if (btn.action) btn.action();
@@ -1543,10 +1545,10 @@ function renderBillList() {
       if(e.target?.closest?.('.bill-pin-btn,.bill-drag-handle'))return;
       const leaving=group.shared&&user&&group.createdBy!==user.id;
       showActionSheet(group.name,`Members: ${group.participants.map(p=>p.name).join(', ')}`,[
-        {text:pins.has(String(group.id))?'📌 Unpin Bill':'📌 Pin to Top',action:()=>toggleBillPin(group.id)},
-        {text:'📁 Archive Bill',action:async()=>{if(await setArchived(group,true)){renderBillList();toast(`Archived ${group.name}`);}}},
-        {text:'✏️ Edit Bill Details',action:()=>openBillEditor(group)},
-        {text:leaving?'🚪 Leave Bill':'🗑️ Delete Bill',danger:true,action:()=>removeBill(group)}
+        {icon:'pin',text:pins.has(String(group.id))?'Unpin Bill':'Pin to Top',action:()=>toggleBillPin(group.id)},
+        {icon:'archive',text:'Archive Bill',action:async()=>{if(await setArchived(group,true)){renderBillList();toast(`Archived ${group.name}`);}}},
+        {icon:'edit',text:'Edit Bill Details',action:()=>openBillEditor(group)},
+        {icon:leaving?'leave':'delete',text:leaving?'Leave Bill':'Delete Bill',danger:true,action:()=>removeBill(group)}
       ]);
     });
   });
@@ -2093,7 +2095,7 @@ function renderBillExpensesList(group) {
       if (row.kind === 'payment') {
         const pay=row.payment;
         return `<div class="bill-expense-card bill-activity-row bill-payment-row edit-payment-row" data-id="${esc(pay.id)}" role="button" tabindex="0" aria-label="Edit payment by ${esc(shortFor(group,pay.from))} to ${esc(shortFor(group,pay.to))}">
-          <span class="activity-glyph payment-glyph" aria-hidden="true">✓</span>
+          <span class="activity-glyph payment-glyph" aria-hidden="true">${dimensionalIcon('check')}</span>
           <div class="activity-copy"><strong>Payment</strong><small>${esc(shortFor(group,pay.from))} → ${esc(shortFor(group,pay.to))} · ${esc(pay.method||'Payment')}</small></div>
           <span class="activity-amount is-payment">+${money(pay.amount)}</span>
         </div>`;
@@ -2114,6 +2116,8 @@ function renderBillBalancesTab(group) {
   const { settlements, myNet, issues } = calculateGroupBalance(group);
   const status = $('splitBannerStatus');
   const sub = $('splitBannerSub');
+  const bannerIcon = $('splitBalanceBanner')?.querySelector('.banner-icon');
+  if (bannerIcon) bannerIcon.innerHTML=dimensionalIcon(issues?.length?'warning':myNet < -0.005?'owe':myNet > 0.005?'receive':'check');
 
   if (status && sub) {
     if (issues && issues.length) {
@@ -2165,7 +2169,7 @@ function renderBillBalancesTab(group) {
     const paidCents = paidProgress.get(key) || 0;
     return `<button type="button" class="srow settle-row settlement-action" data-from="${esc(s.from)}" data-to="${esc(s.to)}" data-amount="${s.amount}" aria-label="Record payment: ${esc(shortFor(group, s.from))} owes ${esc(shortFor(group, s.to))} ${esc(money(s.amount))}">
       <span class="user-item">
-        <span class="user-avatar-circle" aria-hidden="true">↗</span>
+        <span class="user-avatar-circle" aria-hidden="true">${dimensionalIcon('owe')}</span>
         <span class="settlement-copy"><strong>${esc(shortFor(group, s.from))}</strong> owes <strong>${esc(shortFor(group, s.to))}</strong>
           <small class="muted settlement-status">${paidCents ? `${money(paidCents / 100)} paid · ` : ''}Tap to record payment</small>
         </span>
@@ -2176,7 +2180,7 @@ function renderBillBalancesTab(group) {
 
   const completedHtml = completed.map(s => `<div class="srow settle-row settlement-complete">
     <span class="user-item">
-      <span class="user-avatar-circle" aria-hidden="true">✓</span>
+      <span class="user-avatar-circle" aria-hidden="true">${dimensionalIcon('check')}</span>
       <span class="settlement-copy"><strong>${esc(shortFor(group, s.from))}</strong> paid <strong>${esc(shortFor(group, s.to))}</strong>
         <small class="muted settlement-status">Settled</small>
       </span>
@@ -2200,7 +2204,7 @@ function renderBillHistoryTab(group) {
 
   const history = group.settlements || [];
   if (history.length === 0) {
-    el.innerHTML = '<div class="audit-empty"><span class="audit-empty-icon" aria-hidden="true">🧾</span><strong>No payments or reimbursements recorded yet.</strong><span>Recorded payments will appear here.</span></div>';
+    el.innerHTML = `<div class="audit-empty"><span class="audit-empty-icon" aria-hidden="true">${dimensionalIcon('receipt')}</span><strong>No payments or reimbursements recorded yet.</strong><span>Recorded payments will appear here.</span></div>`;
     return;
   }
 
@@ -4084,7 +4088,7 @@ async function persistJourney(j){
 function journeyFileRows(stopId){
   return journeyFiles.filter(f=>stopId===undefined||f.stop_id===stopId).map(f=>{
     const name=esc(f.display_name), assigned=journeyMembers.find(m=>m.user_id===f.assigned_user_id),stop=journeyById(activeJourneyId)?.stops.find(p=>p.id===f.stop_id);
-    return `<div class="route-file-row"><span class="route-file-name">📎 ${name}<small>${f.assigned_user_id?'Private · '+esc(assigned?.display_name||'Assigned traveler'):'Shared with everyone'}${stop?' · '+esc(stop.title):''}</small></span><button type="button" class="secondary" data-route-file-open="${esc(f.id)}">Open</button>${user&&f.owner_id===user.id||journeyOwner(journeyById(activeJourneyId))?`<button class="secondary" type="button" data-route-file-remove="${esc(f.id)}">Remove</button>`:''}</div>`;
+    return `<div class="route-file-row"><span class="route-file-name">${dimensionalIcon('clip')} ${name}<small>${f.assigned_user_id?'Private · '+esc(assigned?.display_name||'Assigned traveler'):'Shared with everyone'}${stop?' · '+esc(stop.title):''}</small></span><button type="button" class="secondary" data-route-file-open="${esc(f.id)}">Open</button>${user&&f.owner_id===user.id||journeyOwner(journeyById(activeJourneyId))?`<button class="secondary" type="button" data-route-file-remove="${esc(f.id)}">Remove</button>`:''}</div>`;
   }).join('');
 }
 function renderJourneyExtras(){
@@ -4096,7 +4100,7 @@ function renderJourneyExtras(){
   if($('journeySharingStatus'))$('journeySharingStatus').textContent=shared?'Shared · '+(journeyOwner(j)?'You manage this route':'Member access'):'Private route · saved to your Ledger';
   if($('journeyShareHint'))$('journeyShareHint').textContent=mode==='cloud'?'Share a route to invite people by Ledger ID and securely attach files.':'Sign in to sync routes and upload shared files.';
   if($('journeyInviteForm'))$('journeyInviteForm').hidden=!shared||!journeyOwner(j);
-  if($('journeyMemberList'))$('journeyMemberList').innerHTML=shared?(journeyMembers.map(m=>`<div class="route-member"><span>👤 ${esc(user&&m.user_id===user.id?displayName():(m.display_name||'Ledger user'))} ${m.ledger_code?'· #'+esc(m.ledger_code):''} ${m.user_id===j.ownerId?'(Owner)':''}</span>${journeyOwner(j)&&m.user_id!==j.ownerId?`<button type="button" class="secondary" data-route-remove-member="${esc(m.user_id)}">Remove</button>`:''}</div>`).join('')||'<p class="fine">Loading travelers…</p>'):'<p class="fine">Share this route to manage travelers.</p>';
+  if($('journeyMemberList'))$('journeyMemberList').innerHTML=shared?(journeyMembers.map(m=>`<div class="route-member"><span>${dimensionalIcon('person')} ${esc(user&&m.user_id===user.id?displayName():(m.display_name||'Ledger user'))} ${m.ledger_code?'· #'+esc(m.ledger_code):''} ${m.user_id===j.ownerId?'(Owner)':''}</span>${journeyOwner(j)&&m.user_id!==j.ownerId?`<button type="button" class="secondary" data-route-remove-member="${esc(m.user_id)}">Remove</button>`:''}</div>`).join('')||'<p class="fine">Loading travelers…</p>'):'<p class="fine">Share this route to manage travelers.</p>';
   if($('journeyFilesSection'))$('journeyFilesSection').hidden=!shared;
   if($('journeyFiles'))$('journeyFiles').innerHTML=journeyFileRows()||'<p class="fine">No shared files yet. Add an itinerary, PDF, PowerPoint, or exported Canva file.</p>';
   if($('journeyDocTraveler'))$('journeyDocTraveler').innerHTML='<option value="">All route members</option>'+journeyMembers.map(m=>`<option value="${esc(m.user_id)}">${esc(user&&m.user_id===user.id?displayName():(m.display_name||'Traveler'))}${m.user_id===j.ownerId?' (Owner)':''}</option>`).join('');
@@ -4104,7 +4108,7 @@ function renderJourneyExtras(){
   if($('journeyLinkForm'))$('journeyLinkForm').hidden=!shared||!journeyOwner(j);
   if($('journeyLinks'))$('journeyLinks').innerHTML=(j.links||[]).map(l=>{
     const url=imageHttpUrl(l.url);if(!url)return '';
-    return `<div class="route-file-row"><span class="route-file-name">🔗 ${esc(l.title||'Link')}</span><a class="route-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open</a>${journeyOwner(j)?`<button type="button" class="secondary" data-route-link-remove="${esc(l.id)}">Remove</button>`:''}</div>`;
+    return `<div class="route-file-row"><span class="route-file-name">${dimensionalIcon('link')} ${esc(l.title||'Link')}</span><a class="route-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open</a>${journeyOwner(j)?`<button type="button" class="secondary" data-route-link-remove="${esc(l.id)}">Remove</button>`:''}</div>`;
   }).join('')||'<p class="fine">No links yet. Keep a Canva or booking link handy for the group.</p>';
   // Non-owners can share files or attach files addressed only to themselves.
   if(!journeyOwner(j)&&$('journeyDocTraveler'))Array.from($('journeyDocTraveler').options).forEach(o=>{if(o.value&&o.value!==user?.id)o.remove();});
@@ -4113,7 +4117,7 @@ function renderJourneyExtras(){
     const photos=stopPhotoUrls(stop);
     selected.innerHTML=photos.map((url,i)=>`<div class="route-photo"><img src="${esc(url)}" loading="lazy" alt="Destination photo"><button type="button" data-route-photo-remove="${i}" aria-label="Remove photo">×</button></div>`).join('');
     const attached=journeyFiles.filter(f=>f.stop_id===stop?.id&&f.mime_type?.startsWith('image/'));
-    selected.innerHTML+=attached.map(f=>`<button class="route-photo route-photo-file" type="button" data-route-file-open="${esc(f.id)}">📷 ${esc(f.display_name)}</button>`).join('');
+    selected.innerHTML+=attached.map(f=>`<button class="route-photo route-photo-file" type="button" data-route-file-open="${esc(f.id)}">${dimensionalIcon('camera')} ${esc(f.display_name)}</button>`).join('');
     if(sb)attached.forEach(async f=>{
       const response=await sb.storage.from(ROUTE_BUCKET).createSignedUrl(f.storage_path,120);
       if(!response.error&&response.data?.signedUrl){
@@ -4349,7 +4353,7 @@ function refreshVisibleTicketNames(j){
     if(name)name.innerHTML=esc(p.label)+(p.isOwner?' <small>(Owner)</small>':p.isSelf?' <small>(You)</small>':'');
   });
 }
-const ticketCategoryMeta={plane:{icon:'✈️',label:'Airplane',place:'Airport',placePh:'Bicol International Airport',route:'Flight route',routePh:'LEG-MNL'},bus:{icon:'🚌',label:'Bus',place:'Terminal',placePh:'PITX',route:'Bus route',routePh:'CUBAO-SAGADA'},train:{icon:'🚉',label:'Train',place:'Station',placePh:'Tokyo Station',route:'Train route',routePh:'TOKYO-KYOTO'}};
+const ticketCategoryMeta={plane:{icon:'plane',label:'Airplane',place:'Airport',placePh:'Bicol International Airport',route:'Flight route',routePh:'LEG-MNL'},bus:{icon:'bus',label:'Bus',place:'Terminal',placePh:'PITX',route:'Bus route',routePh:'CUBAO-SAGADA'},train:{icon:'train',label:'Train',place:'Station',placePh:'Tokyo Station',route:'Train route',routePh:'TOKYO-KYOTO'}};
 function googleDriveIconSvg(){
   return '<svg class="route-drive-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="#0F9D58" d="M9.5 3h5l6.1 10.5-2.5 4.3H13L6.9 7.4z"/><path fill="#4285F4" d="M6.9 7.4 9.5 3 3.4 13.5 6 17.8h5.2l2.5-4.3z"/><path fill="#F4B400" d="M13 17.8h5.1L21.5 13.5H11.7L9.2 17.8z"/></svg>';
 }
@@ -4360,7 +4364,7 @@ function routeTicketTotalFromInputs(){
 }
 function updateRouteTicketLabels(){
   const cat=$('routeTicketCategory')?.value||'plane',m=ticketCategoryMeta[cat]||ticketCategoryMeta.plane;
-  if($('routeTicketCategoryIcon'))$('routeTicketCategoryIcon').textContent=m.icon;
+  if($('routeTicketCategoryIcon'))$('routeTicketCategoryIcon').innerHTML=dimensionalIcon(m.icon);
   if($('routeTicketPlaceLabel'))$('routeTicketPlaceLabel').textContent=m.place;
   if($('routeTicketPlace'))$('routeTicketPlace').placeholder=m.placePh;
   if($('routeTicketRouteLabel'))$('routeTicketRouteLabel').textContent=m.route;
@@ -4725,13 +4729,13 @@ async function deleteJourney(j){
 function routeActionMenu(j){
   const pins=new Set(routePinnedIds()),actions=[];
   if(journeyOwner(j)){
-    actions.push({text:pins.has(String(j.id))?'📌 Unpin Route':'📌 Pin Route',action:()=>toggleRoutePin(j.id)});
-    actions.push({text:'📁 Archive Route',action:()=>setRouteArchived(j,true)});
-    actions.push({text:'✏️ Edit Route Details',action:()=>openJourneyForm(j)});
-    actions.push({text:'🗑️ Delete Route',danger:true,action:()=>deleteJourney(j)});
+    actions.push({icon:'pin',text:pins.has(String(j.id))?'Unpin Route':'Pin Route',action:()=>toggleRoutePin(j.id)});
+    actions.push({icon:'archive',text:'Archive Route',action:()=>setRouteArchived(j,true)});
+    actions.push({icon:'edit',text:'Edit Route Details',action:()=>openJourneyForm(j)});
+    actions.push({icon:'delete',text:'Delete Route',danger:true,action:()=>deleteJourney(j)});
   }else{
-    actions.push({text:pins.has(String(j.id))?'📌 Unpin Route':'📌 Pin Route',action:()=>toggleRoutePin(j.id)});
-    actions.push({text:'🚪 Leave Route',danger:true,action:()=>deleteJourney(j)});
+    actions.push({icon:'pin',text:pins.has(String(j.id))?'Unpin Route':'Pin Route',action:()=>toggleRoutePin(j.id)});
+    actions.push({icon:'leave',text:'Leave Route',danger:true,action:()=>deleteJourney(j)});
   }
   showActionSheet(j.title,j.destination||'Route',actions);
 }
@@ -5179,214 +5183,10 @@ function openRouteCostSummary(){
     ${result.unallocated>0.005?`<section class="route-cost-person"><div class="route-cost-person-top"><strong>Unallocated expenses</strong><b>${ticketMoney(result.unallocated)}</b></div><div class="route-cost-items">${itemList(result.unallocatedItems)}</div></section>`:''}`;
   showRouteOverlay('routeCostSummaryOverlay');
 }
-/* Destination slideshow. Unsplash primary; Wikimedia Commons completes missing photos.
-   Images remain hosted by the original providers and are never stored in Supabase. */
-const routePhotoResults = new Map();
-let routeSlideshowState = { key:'', photos:[], index:0 };
-let routeSlideshowTimer = null;
-let routeSlideTouchStart = null;
-const routePhotoCreditBase = 'https://unsplash.com/?utm_source=ledger&utm_medium=referral';
-const routePhotoTargetCount = 5;
-function routePhotoSearchKey(route){
-  // Remove the route's year so photo searches focus on the destination.
-  const title=String(route?.title||'').replace(/\b20\d{2}\b/g,'').trim();
-  const destination=String(route?.destination||'').trim();
-  return [title && !destination.toLowerCase().includes(title.toLowerCase())?title:'',destination].filter(Boolean).join(', ').slice(0,120);
-}
-// Destination photos must have explicit metadata evidence for EVERY meaningful
-// token from the Route name and destination. Search rank alone is not proof.
-// A conservative empty gallery is preferable to showing unrelated locations.
-function routePhotoRequiredTokens(route){
-  const title=String(route?.title||'').replace(/\b(?:19|20)\d{2}\b/g,' ');
-  const destination=String(route?.destination||'');
-  const normalize=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-  return [...new Set(normalize(title+' '+destination).split(/\s+/).filter(s=>s.length>1 && !/^\d+$/.test(s)))];
-}
-function routePhotoMatchesDestination(photo,route){
-  const required=routePhotoRequiredTokens(route);
-  if(!required.length)return false;
-  const haystack=String(photo?.description||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ');
-  const words=new Set(haystack.split(/\s+/).filter(Boolean));
-  return required.every(word=>words.has(word));
-}
-function validUnsplashPhoto(photo){
-  if(!photo||typeof photo!=='object')return null;
-  const source=String(photo.url||'');
-  const profile=String(photo.photographerUrl||'');
-  const link=String(photo.photoUrl||'');
-  try {
-    if(new URL(source).hostname!=='images.unsplash.com')return null;
-    if(profile && !/(^|\.)unsplash\.com$/.test(new URL(profile).hostname))return null;
-    if(link && !/(^|\.)unsplash\.com$/.test(new URL(link).hostname))return null;
-  }catch{return null;}
-  const attr=url=>{if(!url)return routePhotoCreditBase;try{const u=new URL(url);u.searchParams.set('utm_source','ledger');u.searchParams.set('utm_medium','referral');return u.toString();}catch{return routePhotoCreditBase;}};
-  return {provider:'unsplash',id:String(photo.id||source),url:source,description:String(photo.description||'').slice(0,220),photographer:String(photo.photographer||'Photographer').slice(0,100),photographerUrl:attr(profile),photoUrl:attr(link)};
-}
-function routePlainMetadata(value){
-  // Commons imageinfo.extmetadata is HTML; only render text, never inject HTML.
-  const doc=new DOMParser().parseFromString(String(value||''),'text/html');
-  return (doc.body?.textContent||'').replace(/\s+/g,' ').trim().slice(0,160);
-}
-function validCommonsPhoto(page){
-  const info=page?.imageinfo?.[0];
-  if(!info||!/^File:/i.test(page.title||''))return null;
-  const source=String(info.thumburl||info.url||'');
-  const pageLink=String(info.descriptionurl||'');
-  const meta=info.extmetadata||{};
-  const license=routePlainMetadata(meta.LicenseShortName?.value||meta.License?.value||'');
-  const author=routePlainMetadata(meta.Artist?.value||meta.Credit?.value||'Wikimedia Commons contributor');
-  const licenseUrl=String(meta.LicenseUrl?.value||'');
-  try{
-    if(!source.startsWith('https://')||!/(^|\.)wikimedia\.org$/.test(new URL(source).hostname))return null;
-    if(!pageLink.startsWith('https://')||!/(^|\.)wikimedia\.org$/.test(new URL(pageLink).hostname))return null;
-    if(licenseUrl && (!licenseUrl.startsWith('https://')||!['creativecommons.org','www.creativecommons.org','commons.wikimedia.org'].includes(new URL(licenseUrl).hostname)))return null;
-  }catch{return null;}
-  const width=Number(info.width)||0,height=Number(info.height)||0;
-  if(width && height && width<height*1.12)return null;
-  if(!/\.(?:jpe?g|png|webp)$/i.test(String(page.title||'')))return null;
-  // Commons should generally be freely licensed. Skip items without usable license metadata.
-  if(!license || /non.?commercial|no.?derivative|all rights reserved/i.test(license))return null;
-  return {provider:'wikimedia',id:String(page.pageid||page.title),url:source,
-    description:[String(page.title||'').replace(/^File:/,'').replace(/\.[^.]+$/,'').replace(/_/g,' '),routePlainMetadata(meta.ImageDescription?.value||''),routePlainMetadata(meta.ObjectName?.value||'')].filter(Boolean).join(' ').slice(0,380),
-    photographer:author||'Wikimedia contributor',photographerUrl:pageLink,photoUrl:pageLink,
-    license:license.slice(0,60),licenseUrl:licenseUrl||pageLink};
-}
-async function searchCommonsRoutePhotos(route,needed){
-  if(needed<=0)return [];
-  const queries=[];
-  const destination=String(route?.destination||'').trim();
-  const title=String(route?.title||'').replace(/\b20\d{2}\b/g,'').trim();
-  if(destination)queries.push(destination);
-  if(title && title.toLowerCase()!==destination.toLowerCase())queries.push([title,destination].filter(Boolean).join(' '));
-  if(!queries.length)return [];
-  const found=[],seen=new Set();
-  // Search no more than twice, sequentially, and reuse cached results per Route.
-  for(const query of queries.slice(0,2)){
-    if(found.length>=needed)break;
-    const params=new URLSearchParams({action:'query',format:'json',formatversion:'2',generator:'search',
-      gsrsearch:query+' filetype:bitmap',gsrnamespace:'6',gsrlimit:'20',prop:'imageinfo',
-      iiprop:'url|size|extmetadata',iiurlwidth:'1200',origin:'*'});
-    try{
-      const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{method:'GET',credentials:'omit'});
-      if(!response.ok)throw Error('Wikimedia HTTP '+response.status);
-      const data=await response.json();
-      for(const page of data.query?.pages||[]){
-        const photo=validCommonsPhoto(page);
-        if(photo && routePhotoMatchesDestination(photo,route) && !seen.has(photo.id)){seen.add(photo.id);found.push(photo);}
-        if(found.length>=needed)break;
-      }
-    }catch(error){console.warn('Wikimedia photo lookup unavailable:',error?.message||error);}
-  }
-  return found.slice(0,needed);
-}
-function stopRouteSlideshow(){
-  if(routeSlideshowTimer!==null){clearInterval(routeSlideshowTimer);routeSlideshowTimer=null;}
-}
-function showRouteSlide(){
-  const host=$('routeDestinationSlideshow'),imageEl=$('routeSlideImage');
-  if(!host||!imageEl||!routeSlideshowState.photos.length)return;
-  const photos=routeSlideshowState.photos;
-  const i=((routeSlideshowState.index%photos.length)+photos.length)%photos.length;
-  routeSlideshowState.index=i;
-  const photo=photos[i];
-  const credits=host.querySelector('.route-slide-attribution');if(credits)credits.open=false;
-  imageEl.src=photo.url;
-  imageEl.alt=photo.description||'Destination inspiration photo';
-  $('routeSlideCounter').textContent=photos.length>1?`${i+1} / ${photos.length}`:'';
-  const j=journeyById(activeJourneyId);
-  $('routeSlideLocation').textContent=j?.destination||'Destination inspiration';
-  $('routeSlideLocation').title='Destination matched using photo metadata; exact image location is not independently verified';
-  if(photo.provider==='wikimedia'){
-    const license=photo.license?` · <a href="${esc(photo.licenseUrl)}" target="_blank" rel="noopener noreferrer">${esc(photo.license)}</a>`:'';
-    $('routeSlideCredit').innerHTML=`<a href="${esc(photo.photographerUrl)}" target="_blank" rel="noopener noreferrer">${esc(photo.photographer)}</a> · <a href="${esc(photo.photoUrl)}" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>${license}`;
-  }else{
-    $('routeSlideCredit').innerHTML=`Photo by <a target="_blank" rel="noopener noreferrer" href="${esc(photo.photographerUrl)}">${esc(photo.photographer)}</a> on <a target="_blank" rel="noopener noreferrer" href="${routePhotoCreditBase}">Unsplash</a>`;
-  }
-  host.querySelectorAll('.route-slide-arrow').forEach(b=>b.hidden=photos.length<2);
-}
-function advanceRouteSlide(amount){
-  if(routeSlideshowState.photos.length<2)return;
-  routeSlideshowState.index=(routeSlideshowState.index+amount+routeSlideshowState.photos.length)%routeSlideshowState.photos.length;
-  showRouteSlide();
-  startRouteSlideAutoAdvance();
-}
-function startRouteSlideAutoAdvance(){
-  stopRouteSlideshow();
-  if(routeSlideshowState.photos.length<2||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  routeSlideshowTimer=setInterval(()=>{
-    if(document.hidden||currentPage!=='journeys'||!activeJourneyId||$('journeyDetail')?.hidden)return;
-    routeSlideshowState.index=(routeSlideshowState.index+1)%routeSlideshowState.photos.length;
-    showRouteSlide();
-  },5000);
-}
-function paintRoutePhotos(route){
-  const host=$('routeDestinationSlideshow');if(!host)return;
-  const key=route?.id+'|'+routePhotoSearchKey(route);
-  if(routeSlideshowState.key!==key){
-    stopRouteSlideshow();
-    routeSlideshowState={key,photos:[],index:0};
-  }
-  const cached=routePhotoResults.get(key);
-  if(cached?.photos?.length){
-    routeSlideshowState.photos=cached.photos;
-    host.hidden=false;
-    showRouteSlide();
-    if(!routeSlideshowTimer)startRouteSlideAutoAdvance();
-    return;
-  }
-  host.hidden=true;
-  stopRouteSlideshow();
-  if(!route||!routePhotoSearchKey(route)||cached||!sb||mode!=='cloud'||!user)return;
-  const routeId=String(route.id),search=routePhotoSearchKey(route);
-  routePhotoResults.set(key,{pending:true});
-  // Unsplash is preferred; fill any empty slots with Wikimedia Commons.
-  (async()=>{
-    let photos=[];
-    try{
-      const {data,error}=await sb.functions.invoke('route-photos',{body:{destination:search}});
-      if(error)throw error;
-      if(data?.error)throw Error(String(data.error));
-      photos=(Array.isArray(data?.photos)?data.photos:[]).map(validUnsplashPhoto).filter(photo=>photo && routePhotoMatchesDestination(photo,route)).slice(0,routePhotoTargetCount);
-    }catch(err){console.warn('Unsplash destination photos unavailable; trying Wikimedia:',err?.message||err);}
-    if(photos.length<routePhotoTargetCount){
-      const remaining=routePhotoTargetCount-photos.length;
-      const commons=await searchCommonsRoutePhotos(route,remaining);
-      photos=photos.concat(commons).slice(0,routePhotoTargetCount);
-    }
-    routePhotoResults.set(key,{photos,at:Date.now()});
-    if(activeJourneyId===routeId&&routeSlideshowState.key===key){
-      routeSlideshowState.photos=photos;
-      if(photos.length){host.hidden=false;routeSlideshowState.index=0;showRouteSlide();startRouteSlideAutoAdvance();}
-      else host.hidden=true;
-    }
-  })().catch(err=>{
-    console.warn('Route photo search failed:',err?.message||err);
-    routePhotoResults.delete(key); // allow a retry after a transient failure
-    if(activeJourneyId===routeId&&routeSlideshowState.key===key)host.hidden=true;
-  });
-}
-function initializeRouteSlideshow(){
-  const host=$('routeDestinationSlideshow');if(!host||host.dataset.initialized)return;
-  host.dataset.initialized='true';
-  host.addEventListener('click',event=>{
-    const button=event.target.closest('[data-route-slide]');
-    if(button){advanceRouteSlide(Number(button.dataset.routeSlide)||1);}
-  });
-  const viewport=host.querySelector('.route-slide-viewport');
-  viewport?.addEventListener('touchstart',event=>{routeSlideTouchStart=event.touches[0]?.clientX??null;},{passive:true});
-  viewport?.addEventListener('touchend',event=>{
-    if(routeSlideTouchStart===null)return;
-    const delta=(event.changedTouches[0]?.clientX??routeSlideTouchStart)-routeSlideTouchStart;
-    routeSlideTouchStart=null;
-    if(Math.abs(delta)>45)advanceRouteSlide(delta>0?-1:1);
-  },{passive:true});
-}
 function paintRouteSummary(){
   const j=journeyById(activeJourneyId);if(!j)return;
   const avatar=String(j.emoji||'🗺️'),title=String(j.title||'Untitled Route');
   const stops=(j.stops||[]).filter(p=>!p.archived).length;
-  if($('journeyHeroTitle'))$('journeyHeroTitle').textContent=title;
-  if($('journeyOverviewMain'))$('journeyOverviewMain').dataset.routeEmoji=avatar;
   if($('journeyHeroDate'))$('journeyHeroDate').textContent=routeDateRange(j.startDate,j.endDate)||'Date not set';
   if($('journeyDetailSubtitle'))$('journeyDetailSubtitle').textContent=String(j.destination||'Destination not set');
   if($('journeyTotal'))$('journeyTotal').textContent=money(routeCostTotal(j));
@@ -5394,7 +5194,7 @@ function paintRouteSummary(){
   if($('journeyDetailAvatar'))$('journeyDetailAvatar').textContent=avatar;
 }
 const ticketMoney=n=>(state.cur||'₱')+(Number(n)||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
-const ticketIcon=c=>c==='bus'?'🚌':c==='train'?'🚉':'✈️';
+const ticketIcon=c=>dimensionalIcon(c==='bus'?'bus':c==='train'?'train':'plane');
 const itineraryTab=()=>lsGet('ledger.route.itineraryTab')==='stops'?'stops':'tickets';
 // The signed-in user is always the first traveler / participant shown.
 const selfTraveler=()=>({name:displayName(),code:(mode==='cloud'&&profile)?profile.code:null});
@@ -5411,7 +5211,6 @@ function renderJourneys(){
   $('journeyOverview').hidden=inDetail||routeArchiveView;
   $('routeArchiveView').hidden=!routeArchiveView||inDetail;
   detail.hidden=!inDetail;
-  if(!inDetail)stopRouteSlideshow();
   if(!inDetail){
     if(routeArchiveView){
       const archived=journeys.filter(j=>j.archived);
@@ -5437,8 +5236,6 @@ function renderJourneys(){
   }
   const j=journeyById(activeJourneyId), stopTotal=(j.stops||[]).filter(p=>!p.archived).reduce((n,p)=>n+(Number(p.cost)||0),0), ticketTotal=(j.tickets||[]).reduce((n,t)=>{const vals=t&&t.travelerPrices&&typeof t.travelerPrices==='object'?Object.values(t.travelerPrices).map(Number).filter(Number.isFinite):[];const v=vals.length?vals.reduce((a,b)=>a+b,0):Number(t?.cost);return n+(Number.isFinite(v)&&v>=0?v:0);},0), total=stopTotal+ticketTotal;
   paintRouteSummary();
-  initializeRouteSlideshow();
-  paintRoutePhotos(j);
   $('journeyOpenLinkedBillHeader').hidden=!(state.billGroups||[]).some(g=>String(g.id)===String(j.linkedBillId||''));
   const linked=(state.billGroups||[]).find(g=>String(g.id)===String(j.linkedBillId||''));
   const linkedPanel=$('journeyLinkedBill');linkedPanel.hidden=!linked;
@@ -5462,7 +5259,7 @@ function renderJourneys(){
     const last=i>0&&ordered[i-1].date!==p.date;
     const photos=stopPhotoUrls(p);
     const travelerNames=Array.isArray(p.travelerIds)?p.travelerIds.map(id=>{const member=journeyMembers.find(m=>m.user_id===id);return member?(user&&member.user_id===user.id?displayName():member.display_name||'Traveler')+(member.user_id===j.ownerId?' (Owner)':''):'Traveler';}):[];
-    return `${i===0||last?`<div class="journey-day-label">${esc(routeStopDisplayDate(p.date)||'Unscheduled')}</div>`:''}<article class="journey-stop${photos.length?' has-photo':''}${p.archived?' is-archived':''}" data-stop-id="${esc(p.id)}" tabindex="0" role="button" aria-label="View ${esc(p.title)}">${photos.length?`<div class="route-stop-cover"><img src="${esc(photos[0])}" alt="${esc(p.title)}" loading="lazy"><span class="route-stop-photo-count">${photos.length>1?`${photos.length} photos`:'Photo'}</span></div>`:''}<div class="route-stop-card-content"><div class="journey-stop-main"><div class="journey-stop-meta">${esc(JTYPE[p.type]||'Place')} · ${esc(dateLabel||'Time not set')}</div><strong>${esc(p.title)}</strong>${summary?`<small>${esc(summary)}</small>`:''}${p.notes?`<p>${esc(p.notes)}</p>`:''}${travelerNames.length?`<small>👤 ${esc(travelerNames.join(', '))}</small>`:''}</div><div class="journey-stop-right"><strong>${money(p.cost)}</strong><span class="journey-stop-edit">${journeyOwner(j)?'Details':'View'}</span></div></div></article>`;
+    return `${i===0||last?`<div class="journey-day-label">${esc(routeStopDisplayDate(p.date)||'Unscheduled')}</div>`:''}<article class="journey-stop${photos.length?' has-photo':''}${p.archived?' is-archived':''}" data-stop-id="${esc(p.id)}" tabindex="0" role="button" aria-label="View ${esc(p.title)}">${photos.length?`<div class="route-stop-cover"><img src="${esc(photos[0])}" alt="${esc(p.title)}" loading="lazy"><span class="route-stop-photo-count">${photos.length>1?`${photos.length} photos`:'Photo'}</span></div>`:''}<div class="route-stop-card-content"><div class="journey-stop-main"><div class="journey-stop-meta">${esc(JTYPE[p.type]||'Place')} · ${esc(dateLabel||'Time not set')}</div><strong>${esc(p.title)}</strong>${summary?`<small>${esc(summary)}</small>`:''}${p.notes?`<p>${esc(p.notes)}</p>`:''}${travelerNames.length?`<small>${dimensionalIcon('person')} ${esc(travelerNames.join(', '))}</small>`:''}</div><div class="journey-stop-right"><strong>${money(p.cost)}</strong><span class="journey-stop-edit">${journeyOwner(j)?'Details':'View'}</span></div></div></article>`;
   }).join(''):`<div class="journey-empty route-subempty">${itineraryArchiveOpen?'No archived stops.':'No stops yet. Tap + to add one.'}</div>`;
   const tab=itineraryTab();
   const sortOpts=[['date','Date'],['name','Name'],['price','Price']];
@@ -5543,7 +5340,7 @@ function openRouteTicketDetail(t){
   const travelers=routeTicketTravelers(journeyById(activeJourneyId));
   const linkRows=Object.entries(t.attachmentLinks||{}).filter(([,url])=>{try{const u=new URL(url);return u.protocol==='https:';}catch{return false;}}).map(([key,url])=>{
     const person=travelers.find(p=>p.key===key);
-    return `<a class="route-ticket-detail-file" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span class="route-ticket-detail-file-copy"><b>${esc(person?.label||'Traveler')}</b><small>${esc(t.attachmentNames?.[key]||'Drive attachment')}</small></span><span class="route-ticket-detail-open">Open ↗</span></a>`;
+    return `<a class="route-ticket-detail-file" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span class="route-ticket-detail-file-copy"><b>${esc(person?.label||'Traveler')}</b><small>${esc(t.attachmentNames?.[key]||'Drive attachment')}</small></span><span class="route-ticket-detail-open">Open ${dimensionalIcon('arrow')}</span></a>`;
   }).join('');
   const legacyRows=files.map(f=>`<button type="button" class="route-ticket-detail-file" data-route-file-open="${esc(f.id)}"><span class="route-ticket-detail-file-copy"><b>${esc(f.display_name||'Ticket file')}</b><small>Saved attachment</small></span><span class="route-ticket-detail-open">Open</span></button>`).join('');
   const fileRows=linkRows+legacyRows||'<p class="fine route-ticket-detail-empty">No attachments yet.</p>';
@@ -5622,18 +5419,18 @@ function routeStopActionMenu(stop){
   if(!stop)return;
   const owner=journeyOwner(journeyById(activeJourneyId));
   showActionSheet(stop.title||'Stop', [routeStopDisplayDate(stop.date),stop.location].filter(Boolean).join(' · '),
-    owner?[{text:stop.archived?'📁 Unarchive stop':'📁 Archive stop',action:()=>archiveRouteStop(stop,!stop.archived)},
-      {text:'✏️ Edit stop details',action:()=>openStopForm(stop)},
-      {text:'🗑️ Delete stop',danger:true,action:()=>deleteRouteStop(stop)}]
+    owner?[{icon:'archive',text:stop.archived?'Unarchive stop':'Archive stop',action:()=>archiveRouteStop(stop,!stop.archived)},
+      {icon:'edit',text:'Edit stop details',action:()=>openStopForm(stop)},
+      {icon:'delete',text:'Delete stop',danger:true,action:()=>deleteRouteStop(stop)}]
       :[{text:'View stop details',action:()=>openStopForm(stop)}]);
 }
 function routeTicketActionMenu(t){
   if(!t)return;
   const archived=!!t.archived;
   showActionSheet(t.name||'Ticket',[t.place,t.route].filter(Boolean).join(' · '),[
-    {text:archived?'📁 Unarchive ticket':'📁 Archive ticket',action:()=>archiveRouteTicket(t,!archived)},
-    {text:'✏️ Edit ticket details',action:()=>openRouteTicketForm(t)},
-    {text:'🗑️ Delete ticket',danger:true,action:()=>deleteRouteTicket(t)}
+    {icon:'archive',text:archived?'Unarchive ticket':'Archive ticket',action:()=>archiveRouteTicket(t,!archived)},
+    {icon:'edit',text:'Edit ticket details',action:()=>openRouteTicketForm(t)},
+    {icon:'delete',text:'Delete ticket',danger:true,action:()=>deleteRouteTicket(t)}
   ]);
 }
 let linkedBillReturnRouteId=null;
