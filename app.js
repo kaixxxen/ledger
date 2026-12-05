@@ -859,14 +859,12 @@ function renderAll() {
   fillCats($('category'), addFormType(), true);
   
   renderHome();
-  armCharts();
   renderFixedExpenses();
   renderWalletCards();
   renderSettings();
   renderBillList();
   if (selectedGroupId) renderBillDetail();
   renderJourneys();
-  renderUpcomingItineraryCountdowns();
 }
 
 function getEffectiveExpenseYm(t) {
@@ -978,49 +976,29 @@ function processRecurringExpensesForCurrentMonth() {
   if (changed) save();
 }
 
-// Charts play their animation only once they scroll into view
-let chartObserver = null;
-function armCharts() {
-  if (!('IntersectionObserver' in window)) return;
-  if (!chartObserver) {
-    chartObserver = new IntersectionObserver(entries => {
-      entries.forEach(en => {
-        if (!en.isIntersecting) return;
-        en.target.classList.remove('anim-wait');
-        chartObserver.unobserve(en.target);
-      });
-    }, { threshold: 0.3 });
-  }
-  ['donutBody', 'barsBody'].forEach(id => {
-    const el = $(id);
-    if (!el || !el.firstElementChild) return;
-    chartObserver.unobserve(el);
-    el.classList.add('anim-wait');
-    chartObserver.observe(el);
-  });
-}
-
-let barsDrawnW = 0, resizeTimer = null;
-
+// v162: calendar-day countdown, independent of the current navigation page.
 function renderUpcomingItineraryCountdowns(){
   const home=$('page-home');if(!home)return;
   let panel=$('homeUpcomingItineraries');
-  if(!panel){panel=document.createElement('section');panel.id='homeUpcomingItineraries';panel.className='card home-upcoming-itineraries';
-    const after=home.querySelector('.stats');(after?.parentElement||home).insertBefore(panel,after?.nextSibling||null);}
+  if(!panel){
+    panel=document.createElement('section');panel.id='homeUpcomingItineraries';panel.className='card home-upcoming-itineraries';
+    const after=home.querySelector('.stats');(after?.parentElement||home).insertBefore(panel,after?.nextSibling||null);
+  }
   const todayISO=today();
   const routes=journeysAll().filter(j=>!j.archived&&isIsoDate(j.startDate)&&j.startDate>=todayISO)
     .sort((a,b)=>a.startDate.localeCompare(b.startDate)).slice(0,2);
   panel.hidden=!routes.length;
-  if(!routes.length)return;
-  const now=new Date(todayISO+'T00:00:00');
-  panel.innerHTML='<div class="home-upcoming-title">Upcoming itineraries</div>'+routes.map(j=>{
-    const days=Math.max(0,Math.round((new Date(j.startDate+'T00:00:00')-now)/86400000));
-    const digits=String(days).padStart(2,'0');
-    const label=days===0?'TODAY':days===1?'DAY LEFT':'DAYS LEFT';
-    const tiles=digits.split('').map(d=>`<span class="countdown-tile" aria-hidden="true">${d}</span>`).join('');
+  if(!routes.length){panel.replaceChildren();return;}
+  // ISO dates are calendar dates; UTC subtraction avoids daylight-saving drift.
+  const dayNumber=iso=>Date.parse(iso+'T00:00:00Z')/86400000;
+  const markup='<h2 class="home-upcoming-title">Upcoming itineraries</h2>'+routes.map(j=>{
+    const days=Math.max(0,dayNumber(j.startDate)-dayNumber(todayISO));
+    const label=days===0?'Departure day':days===1?'day left':'days left';
     const formatted=new Date(j.startDate+'T12:00:00').toLocaleDateString(undefined,{day:'2-digit',month:'short',year:'numeric'});
-    return `<button type="button" class="home-upcoming-row" data-itinerary-id="${esc(j.id)}" aria-label="Open ${esc(j.title)} itinerary"><span class="home-upcoming-main"><span class="home-upcoming-kicker">${esc(j.emoji||'🧭')} Itinerary</span><strong class="home-upcoming-title-text">${esc(j.title)}</strong><span class="home-upcoming-meta">${esc(formatted)}${j.destination?' · '+esc(j.destination):''}</span></span><span class="home-upcoming-side"><span class="home-upcoming-calendar" role="img" aria-label="${days} ${days===1?'day':'days'} left"><span class="countdown-tiles">${tiles}</span><span class="countdown-caption">${label}</span></span></span></button>`;
+    const countdown=days===0?'Today':String(days);
+    return `<button type="button" class="home-upcoming-row" data-itinerary-id="${esc(j.id)}" aria-label="Open ${esc(j.title)} itinerary, ${days===0?'today':days+' '+label}"><span class="home-upcoming-emoji" aria-hidden="true">${esc(j.emoji||'🧭')}</span><span class="home-upcoming-main"><strong class="home-upcoming-title-text">${esc(j.title)}</strong><span class="home-upcoming-meta">${esc(formatted)}${j.destination?' · '+esc(j.destination):''}</span></span><span class="home-upcoming-side"><strong class="home-upcoming-number${days===0?' is-today':''}">${countdown}</strong><span class="home-upcoming-unit">${label}</span></span></button>`;
   }).join('');
+  if(panel._upcomingMarkup!==markup || !panel.firstChild){panel.innerHTML=markup;panel._upcomingMarkup=markup;}
   if(!panel.dataset.bound){panel.dataset.bound='1';panel.addEventListener('click',e=>{
     const row=e.target.closest('[data-itinerary-id]');if(!row)return;
     activeJourneyId=row.dataset.itineraryId;routeArchiveView=false;
@@ -1078,116 +1056,7 @@ function renderHome() {
   renderUpcomingItineraryCountdowns();
   if($('homeEmpty'))$('homeEmpty').hidden=true;
   $$('.home-chart').forEach(el=>el.hidden=true);
-  return;
 
-  // DONUT PIE CHART
-  const by = {};
-  txs.filter(t => t.type === 'expense').forEach(t => { by[t.category] = (by[t.category] || 0) + t.amount; });
-  const entries = Object.entries(by).sort((a, b) => b[1] - a[1]);
-  if ($('donutBody')) {
-    if (exp > 0) {
-      const R = 42, C = 2 * Math.PI * R;
-      let off = 0;
-      const arcs = entries.map(([c, v], idx) => {
-        const len = (v / exp) * C;
-        const color = getCategoryColor(c);
-        const dasharray = `${len.toFixed(2)} ${(C - len).toFixed(2)}`;
-        const dashoffset = -off;
-        off += len;
-        return `<circle class="animated-donut-segment" cx="60" cy="60" r="${R}" fill="none" stroke="${color}" stroke-width="16" stroke-dasharray="${dasharray}" stroke-dashoffset="${dashoffset.toFixed(2)}" transform="rotate(-90 60 60)" style="animation: donutSegmentFade 0.6s cubic-bezier(0.4, 0, 0.2, 1) ${idx * 0.08}s both;" />`;
-      }).join('');
-
-      $('donutBody').innerHTML = `
-        <div class="donut-wrap">
-          <div class="donut">
-            <svg viewBox="0 0 120 120" role="img" aria-label="Spending by category">
-              ${arcs}
-              <text x="60" y="55" text-anchor="middle" class="d-sub">Spent</text>
-              <text x="60" y="72" text-anchor="middle" class="d-val">${esc(state.cur)}${short(exp)}</text>
-            </svg>
-          </div>
-          <ul class="legend">${entries.map(([c, v], idx) => `
-            <li style="animation: fadeInLegend 0.4s ease ${idx * 0.06}s both;">
-              <i style="background:${getCategoryColor(c)}"></i>
-              <span>${esc(c)}</span>
-              <b>${money(v)}</b>
-              <em>${Math.round(v / exp * 100)}%</em>
-            </li>`).join('')}
-          </ul>
-        </div>`;
-    } else {
-      $('donutBody').innerHTML = '<p class="muted center-text" style="padding:16px 0;">No spending logged this month.</p>';
-    }
-  }
-
-  // 6-MONTH BAR CHART
-  const months = [];
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(view.getFullYear(), view.getMonth() - i, 1);
-    const key = ym(d);
-    const spent = state.tx.filter(t => t.type === 'expense' && getEffectiveExpenseYm(t) === key).reduce((s, t) => s + t.amount, 0);
-    months.push({ d, spent, cur: i === 0 });
-  }
-  const max = Math.max(...months.map(m => m.spent), 1);
-  // Drawn 1:1 with the card's real width, so labels keep their true size on phone and desktop alike.
-  const holder = $('barsBody');
-  const W = Math.max(240, Math.round((holder && holder.clientWidth) || 300));
-  barsDrawnW = W;
-  const H = 154, base = 120, topY = 30;
-  const slot = W / 6, bw = Math.max(18, Math.min(44, Math.round(slot * 0.5)));
-  const gridLines = [0, 0.5, 1].map(f => {
-    const y = Math.round(base - f * (base - topY));
-    return `<line x1="0" x2="${W}" y1="${y}" y2="${y}" class="b-grid${f === 0 ? ' base' : ''}" />`;
-  }).join('');
-  const bars = months.map((m, i) => {
-    const h = m.spent > 0 ? Math.max(8, (m.spent / max) * (base - topY)) : 0;
-    const x = Math.round(slot * i + (slot - bw) / 2);
-    const y = Math.round(base - h);
-    const cx = x + bw / 2;
-    const r = Math.min(8, h, bw / 2);
-    const shape = h
-      ? `<path class="b-bar${m.cur ? ' cur' : ''}" d="M${x},${base} V${y + r} Q${x},${y} ${x + r},${y} H${x + bw - r} Q${x + bw},${y} ${x + bw},${y + r} V${base} Z"
-          style="transform-origin:${cx}px ${base}px; animation: barGrow 0.6s cubic-bezier(0.22, 0.9, 0.3, 1) ${i * 0.07}s both;" />`
-      : `<rect class="b-zero" x="${x}" y="${base - 2}" width="${bw}" height="2" rx="1" />`;
-    return `<g>
-      <title>${esc(m.d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}: ${money(m.spent)}</title>
-      ${shape}
-      ${h ? `<text x="${cx}" y="${y - 8}" class="b-val${m.cur ? ' cur' : ''}" style="animation: fadeInLabel 0.4s ease ${0.25 + i * 0.07}s both;">${short(m.spent)}</text>` : ''}
-      <text x="${cx}" y="${base + 20}" class="b-lbl${m.cur ? ' cur' : ''}">${m.d.toLocaleDateString(undefined, { month: 'short' })}</text>
-    </g>`;
-  }).join('');
-
-  if (holder) {
-    holder.innerHTML = `<div class="bars"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Spending over six months">
-      <defs>
-        <linearGradient id="gBarCur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--chart-bar-current-start,#8d98aa)" /><stop offset="1" style="stop-color:var(--chart-bar-current-end,#5d6f86)" /></linearGradient>
-        <linearGradient id="gBarPast" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--muted);stop-opacity:.5" /><stop offset="1" style="stop-color:var(--muted);stop-opacity:.14" /></linearGradient>
-      </defs>
-      ${gridLines}${bars}</svg></div>`;
-  }
-
-  // PAYMENT METHOD BREAKDOWN BAR
-  const cash  = txs.filter(t => t.type === 'expense' && t.method === 'cash').reduce((s, t) => s + t.amount, 0);
-  const debit = txs.filter(t => t.type === 'expense' && t.method === 'debit').reduce((s, t) => s + t.amount, 0);
-  const card  = txs.filter(t => t.type === 'expense' && t.method === 'card').reduce((s, t) => s + t.amount, 0);
-
-  if ($('splitBody')) {
-    if (exp > 0) {
-      const pct = v => Math.round(v / exp * 100);
-      const seg = (label, v, color) => `<div><small><i style="background:${color}"></i>${label} · ${pct(v)}%</small><b>${money(v)}</b></div>`;
-      $('splitBody').innerHTML = `
-        <div class="split" role="img" aria-label="Cash ${pct(cash)}%, Debit ${pct(debit)}%, Credit ${pct(card)}%">
-          <i style="width:${cash / exp * 100}%; background:var(--c-cash)"></i>
-          <i style="width:${debit / exp * 100}%; background:var(--c-debit)"></i>
-          <i style="width:${card / exp * 100}%; background:var(--c-card)"></i>
-        </div>
-        <div class="split-legend">
-          ${seg('Cash', cash, 'var(--c-cash)')}${seg('Debit', debit, 'var(--c-debit)')}${seg('Credit', card, 'var(--c-card)')}
-        </div>`;
-    } else {
-      $('splitBody').innerHTML = '<p class="muted center-text" style="padding:16px 0;">No spending logged this month.</p>';
-    }
-  }
 }
 
 /* ---------- credit card statement status (shared by the home list and the paid modal) ---------- */
@@ -1640,15 +1509,20 @@ function initBillDrag() {
     if(next) reorderedBill(card.dataset.id,next.dataset.id);
   });
 }
+const LIST_PIN_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 5 5-4 2-3 6-6-6 6-3 2-4ZM10 14l-6 6"/></svg>';
+const LIST_CHEVRON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 function renderBillList() {
   const el=$('billsList');if(!el)return;
   const all=(state.billGroups||[]).filter(g=>!g.archived);
+  if($('billListCount'))$('billListCount').textContent=`${all.length} ${all.length===1?'bill':'bills'}`;
+  if($('billSortSelect'))$('billSortSelect').value=billSortMode();
+  el.classList.toggle('has-items',all.length>0);
   if(!all.length){el.innerHTML='<div class="empty-card card">No bills yet. Tap + to add one.</div>';return;}
   const pins=new Set(pinnedBillIds());
   const pinned=orderedBillSection(all.filter(g=>pins.has(String(g.id))));
   const others=orderedBillSection(all.filter(g=>!pins.has(String(g.id))));
   const visible=[...pinned,...limited('bills',others)];
-  el.innerHTML=visible.map(g=>`<div class="bill-card ${pins.has(String(g.id))?'is-pinned':''}" data-id="${esc(g.id)}">
+  el.innerHTML=visible.map(g=>`<div class="bill-card ${pins.has(String(g.id))?'is-pinned':''}" data-id="${esc(g.id)}" tabindex="0" role="button" aria-label="Open ${esc(g.name)}">
     <div class="bill-card-left"><span class="bill-emoji">${esc(billEmoji(g.emoji))}</span><div class="bill-card-info">
       <div class="bill-name-row"><span class="bill-name">${esc(g.name)}</span></div>
       <div class="bill-card-meta">
@@ -1657,13 +1531,14 @@ function renderBillList() {
         <small class="muted fine">${g.participants.length} ${g.participants.length===1?'member':'members'}</small>
       </div>
     </div></div>
-    <button type="button" class="bill-pin-btn ${pins.has(String(g.id))?'on':''}" aria-label="${pins.has(String(g.id))?'Unpin':'Pin'} ${esc(g.name)}" aria-pressed="${pins.has(String(g.id))}" title="Pin to top">📌</button>
+    <button type="button" class="bill-pin-btn ${pins.has(String(g.id))?'on':''}" aria-label="${pins.has(String(g.id))?'Unpin':'Pin'} ${esc(g.name)}" aria-pressed="${pins.has(String(g.id))}" title="${pins.has(String(g.id))?'Unpin bill':'Pin bill'}">${LIST_PIN_ICON}</button>
     <button type="button" class="bill-drag-handle" aria-label="Move ${esc(g.name)} within ${pins.has(String(g.id))?'pinned':'unpinned'} bills" title="Drag to reorder" draggable="false"><svg class="bill-grip-icon" viewBox="0 0 20 24" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="6" cy="5" r="1.6"/><circle cx="14" cy="5" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="14" cy="12" r="1.6"/><circle cx="6" cy="19" r="1.6"/><circle cx="14" cy="19" r="1.6"/></svg></button>
-    <span class="bill-chevron">›</span></div>`).join('')+moreBtn('bills',others.length);
+    <span class="bill-chevron" aria-hidden="true">${LIST_CHEVRON}</span></div>`).join('')+moreBtn('bills',others.length);
   $$('#billsList .bill-card').forEach(card=>{
     const group=state.billGroups.find(g=>String(g.id)===card.dataset.id); if(!group)return;
     card.querySelector('.bill-pin-btn').onclick=e=>{e.stopPropagation();toggleBillPin(group.id);};
     card.onclick=e=>{if(e.target.closest('.bill-pin-btn,.bill-drag-handle'))return;if(card._lpFired){card._lpFired=false;return;}openBillDetail(group.id);};
+    card.onkeydown=e=>{if(e.target===card&&['Enter',' '].includes(e.key)){e.preventDefault();card.click();}};
     attachLongPress(card,e=>{
       if(e.target?.closest?.('.bill-pin-btn,.bill-drag-handle'))return;
       const leaving=group.shared&&user&&group.createdBy!==user.id;
@@ -2939,6 +2814,7 @@ function saveAccountAppearance(which,value) {
 }
 
 function enterLocal() {
+  resetSharedJourneys();
   mode = 'local'; user = null; lsSet('ledger.mode', 'local');
   state = readStore(KEY) || blank();
   migratePersonalPrefs();
@@ -2947,6 +2823,7 @@ function enterLocal() {
 
 async function enterCloud(u) {
   if (mode === 'cloud' && user && user.id === u.id) { user = u; return; }
+  resetSharedJourneys();
   mode = 'cloud'; user = u;
   lsDel('ledger.mode');
   lsSet('ledger.lastUser', JSON.stringify({ id: u.id, email: u.email || '' }));
@@ -2954,11 +2831,13 @@ async function enterCloud(u) {
   try { profile = JSON.parse(lsGet('ledger.profile.' + u.id) || 'null'); } catch { profile = null; }
   profileTried = !!profile;
   showApp(); setSync('Syncing…');
+  const initialJourneys = loadSharedJourneys();
   await pull();
   migratePersonalPrefs();
   await loadProfile();
   await loadSharedBills();
-  await loadSharedJourneys();
+  await initialJourneys;
+  if(mode!=='cloud'||user?.id!==u.id)return;
   clearInterval(journeySyncTimer);
   journeySyncTimer=setInterval(async()=>{
     if(mode!=='cloud'||document.hidden)return;
@@ -2987,6 +2866,7 @@ async function signOut() {
   try { if (sb) await sb.auth.signOut(); } catch {}
   if (uid0) { lsDel('ledger.cloud.' + uid0); lsDel('ledger.dirty.' + uid0); lsDel('ledger.profile.' + uid0); }
   lsDel('ledger.lastUser'); lsDel('ledger.mode');
+  resetSharedJourneys();
   mode = 'none'; user = null; profile = null; profileTried = false; state = blank();
   selectedGroupId = null;
   location.hash = ''; showAuth();
@@ -3367,9 +3247,12 @@ function bind() {
 
   document.addEventListener('visibilitychange', () => {
     if(!document.hidden&&mode==='cloud'&&!isDirty()&&!pushing)pull();
-    if (!document.hidden && mode === 'cloud') loadSharedBills();
+    if (!document.hidden) {
+      renderUpcomingItineraryCountdowns();
+      if(mode==='cloud'){loadSharedBills();loadSharedJourneys();}
+    }
   });
-  window.addEventListener('online', () => { if (mode === 'cloud') { schedulePush(0); loadSharedBills(); } });
+  window.addEventListener('online', () => { if (mode === 'cloud') { schedulePush(0); loadSharedBills(); loadSharedJourneys(); } });
 
   if ($('displayUserCode')) {
     $('displayUserCode').onclick = () => {
@@ -3397,14 +3280,6 @@ function bind() {
   }
 
   if ($('addExpenseCancel')) $('addExpenseCancel').onclick = () => { if ($('addExpenseModal')) $('addExpenseModal').hidden = true; };
-  // redraw the bar chart when its card changes width (rotation, window resize, sidebar layout)
-  window.addEventListener('resize', () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      const h = $('barsBody');
-      if (h && h.clientWidth && Math.abs(h.clientWidth - barsDrawnW) > 16 && currentPage === 'home') renderHome();
-    }, 200);
-  });
   window.addEventListener('hashchange', () => { if ($('app') && !$('app').hidden) route(); });
 
   document.addEventListener('click', e => {
@@ -4129,6 +4004,13 @@ let journeyFiles = [];
 let journeyMembers = [];
 let journeySyncTimer = null;
 let journeySharedReady = false;
+let journeyLoadSequence = 0;
+function resetSharedJourneys(){
+  ++journeyLoadSequence;
+  clearInterval(journeySyncTimer);journeySyncTimer=null;
+  sharedJourneys=[];journeyFiles=[];journeyMembers=[];journeySharedReady=false;activeJourneyId=null;
+  routeArchiveView=false;
+}
 const ROUTE_BUCKET = 'ledger-route-files';
 const CLOUD_FILE_LIMIT = 15 * 1024 * 1024;
 const uploadMime = new Set(['image/jpeg','image/png','image/webp','image/gif','application/pdf',
@@ -4143,17 +4025,23 @@ function safeFileName(name){return String(name||'attachment').replace(/[^a-zA-Z0
 function stopPhotoUrls(p){return Array.isArray(p?.photoUrls)?p.photoUrls.filter(Boolean).slice(0,12):[];}
 async function loadSharedJourneys(){
   if(mode!=='cloud'||!sb||!user)return;
-  const {data,error}=await sb.from('ledger_routes').select('id,owner_id,data,updated_at').order('updated_at',{ascending:false});
-  if(error){
+  const account=user.id, sequence=++journeyLoadSequence;
+  try{
+    const {data,error}=await sb.from('ledger_routes').select('id,owner_id,data,updated_at').order('updated_at',{ascending:false});
+    if(mode!=='cloud'||user?.id!==account||sequence!==journeyLoadSequence)return;
+    if(error)throw error;
+    sharedJourneys=(data||[]).map(row=>({...(row.data||{}),id:row.id,ownerId:row.owner_id,shared:true}));
+    journeySharedReady=true;
+    if(activeJourneyId&&!journeyById(activeJourneyId))activeJourneyId=null;
+    // The shared route response may arrive after the initial Home paint.
+    if(currentPage==='journeys')renderJourneys();
+    else renderUpcomingItineraryCountdowns();
+  }catch(error){
+    if(mode!=='cloud'||user?.id!==account||sequence!==journeyLoadSequence)return;
     console.error('Shared Routes could not load:',error);
     journeySharedReady=false;
-    if(currentPage==='journeys')toast('Could not load shared itineraries: '+error.message);
-    return;
+    if(currentPage==='journeys')toast('Could not load shared itineraries: '+(error.message||'Connection unavailable'));
   }
-  sharedJourneys=(data||[]).map(row=>({...(row.data||{}),id:row.id,ownerId:row.owner_id,shared:true}));
-  journeySharedReady=true;
-  if(activeJourneyId&&!journeyById(activeJourneyId))activeJourneyId=null;
-  if(currentPage==='journeys')renderJourneys();
 }
 async function loadJourneyExtras(j){
   journeyFiles=[];journeyMembers=[];
@@ -5514,6 +5402,7 @@ const isSelfTraveler=p=>{const me=selfTraveler();return !!p&&(me.code?p.code===m
 function ensureSelfFirst(list){const me=selfTraveler();return [{name:me.name,code:me.code},...list.filter(p=>!isSelfTraveler(p))];}
 function renderJourneys(){
   const list=$('journeyList'),detail=$('journeyDetail');if(!list||!detail)return;
+  renderUpcomingItineraryCountdowns();
   const journeys=journeysAll();
   if(activeJourneyId&&!journeyById(activeJourneyId))activeJourneyId=null;
   const inDetail=!!activeJourneyId;
@@ -5532,11 +5421,13 @@ function renderJourneys(){
     const pins=new Set(routePinnedIds()),visible=journeys.filter(j=>!j.archived);
     const ordered=[...routeOrdered(visible.filter(j=>pins.has(String(j.id)))),...routeOrdered(visible.filter(j=>!pins.has(String(j.id))))];
     $('routeSortSelect').value=routeSortMode();
+    if($('routeListCount'))$('routeListCount').textContent=`${visible.length} ${visible.length===1?'itinerary':'itineraries'}`;
+    list.classList.toggle('has-items',visible.length>0);
     list.innerHTML=ordered.length?ordered.map(j=>{
       const pin=pins.has(String(j.id));
       const displayDate=routeDateRange(j.startDate,j.endDate);
-      return `<div class="bill-card journey-tile ${pin?'is-pinned':''}" data-journey-open="${esc(j.id)}" tabindex="0" role="button" aria-label="Open ${esc(j.title)}"><div class="bill-card-left"><span class="bill-emoji journey-tile-icon">${esc(j.emoji||'🧭')}</span><div class="bill-card-info journey-tile-info"><div class="bill-name-row"><span class="bill-name">${esc(j.title)}</span>${j.shared?'<span class="tag shared-tag">Shared</span>':''}</div><div class="route-card-address muted fine" title="${esc([j.destination,displayDate].filter(Boolean).join(' · '))}">${esc([j.destination,displayDate].filter(Boolean).join(' · ')||'No address added')}</div></div></div><button type="button" class="bill-pin-btn ${pin?'on':''}" aria-label="${pin?'Unpin':'Pin'} ${esc(j.title)}" aria-pressed="${pin}" title="${pin?'Unpin':'Pin itinerary'}">📌</button><button type="button" class="bill-drag-handle" aria-label="Reorder ${esc(j.title)}" title="Drag to reorder"><svg class="bill-grip-icon" viewBox="0 0 20 24" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="6" cy="5" r="1.6"/><circle cx="14" cy="5" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="14" cy="12" r="1.6"/><circle cx="6" cy="19" r="1.6"/><circle cx="14" cy="19" r="1.6"/></svg></button><span class="bill-chevron" aria-hidden="true">›</span></div>`;
-    }).join(''):'<div class="empty-card card">No routes yet. Tap + to plan one.</div>';
+      return `<div class="bill-card journey-tile ${pin?'is-pinned':''}" data-journey-open="${esc(j.id)}" tabindex="0" role="button" aria-label="Open ${esc(j.title)}"><div class="bill-card-left"><span class="bill-emoji journey-tile-icon">${esc(j.emoji||'🧭')}</span><div class="bill-card-info journey-tile-info"><div class="bill-name-row"><span class="bill-name">${esc(j.title)}</span>${j.shared?'<span class="tag shared-tag">Shared</span>':''}</div><div class="route-card-address muted fine" title="${esc([j.destination,displayDate].filter(Boolean).join(' · '))}">${esc([j.destination,displayDate].filter(Boolean).join(' · ')||'No address added')}</div></div></div><button type="button" class="bill-pin-btn ${pin?'on':''}" aria-label="${pin?'Unpin':'Pin'} ${esc(j.title)}" aria-pressed="${pin}" title="${pin?'Unpin':'Pin itinerary'}">${LIST_PIN_ICON}</button><button type="button" class="bill-drag-handle" aria-label="Reorder ${esc(j.title)}" title="Drag to reorder"><svg class="bill-grip-icon" viewBox="0 0 20 24" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="6" cy="5" r="1.6"/><circle cx="14" cy="5" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="14" cy="12" r="1.6"/><circle cx="6" cy="19" r="1.6"/><circle cx="14" cy="19" r="1.6"/></svg></button><span class="bill-chevron" aria-hidden="true">${LIST_CHEVRON}</span></div>`;
+    }).join(''):'<div class="empty-card card">No itineraries yet. Tap + to plan one.</div>';
     list.querySelectorAll('.journey-tile').forEach(card=>{
       const j=journeyById(card.dataset.journeyOpen);if(!j)return;
       card.querySelector('.bill-pin-btn').onclick=e=>{e.stopPropagation();toggleRoutePin(j.id);};
@@ -6086,10 +5977,12 @@ async function boot() {
         await loadSupabase();
         sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 
-        sb.auth.onAuthStateChange(async (event, session) => {
+        sb.auth.onAuthStateChange((event, session) => {
+          // Leave the auth callback before making additional Supabase requests.
           if (session && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED')) {
-            await enterCloud(session.user);
+            setTimeout(()=>{enterCloud(session.user).catch(err=>console.error('Account startup error:',err));},0);
           } else if (event === 'SIGNED_OUT' && mode === 'cloud') {
+            resetSharedJourneys();
             mode = 'none'; user = null; showAuth();
           }
         });
