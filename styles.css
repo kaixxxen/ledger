@@ -5209,7 +5209,6 @@ li.tx .meta div,
 #page-journeys #journeyDetail .route-overview-stats strong,
 .route-ticket-main strong,
 .route-ticket-main small,
-#routeTicketOverlay .route-drive-add,
 #routeTicketOverlay .route-drive-file-name,
 #routeTicketDetailBody .route-ticket-detail-hero-copy strong,
 #routeTicketDetailBody .route-ticket-detail-hero-copy small,
@@ -5231,7 +5230,6 @@ li.tx .meta div,
 .wallet-transactions-heading p,
 #walletCards.wallet-card-carousel .wallet-v-card .wallet-issuer,
 .wallet-v-card .wv-product,
-.wallet-transactions-panel .wallet-detail-actions .wd-txt,
 #page-home > .top h1,
 #page-expenses .cards-page-heading h1,
 #splitMainView > .top h1,
@@ -5532,7 +5530,7 @@ body .lbl,body label:has(+ :is(input,select,textarea)),#page-settings .srow:has(
 #page-expenses #walletCards.wallet-card-carousel.is-empty::before,#page-expenses #walletCards.wallet-card-carousel.is-empty::after{content:none;display:none;}
 #page-expenses #walletCards.wallet-card-carousel.is-empty>.wallet-empty{width:100%;max-width:100%;min-width:0;margin:0 auto;box-sizing:border-box;padding:clamp(22px,5vw,36px) 16px;border:1px solid var(--line);background:var(--card);border-radius:var(--radius-lg);overflow-wrap:anywhere;gap:9px;}
 #page-expenses .wallet-empty span{max-width:100%;line-height:1.5;}
-#page-expenses .wallet-empty button{width:100%;max-width:240px;white-space:normal;}
+#page-expenses .wallet-empty button{width:100%;max-width:240px;white-space:nowrap;}
 #page-home:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start;}
 #page-home > .top{grid-column:1/-1;margin:0!important;flex-wrap:wrap;}
 #page-home > .top #homeGreeting{flex:1 1 120px;min-width:0;white-space:normal!important;}
@@ -5591,3 +5589,45 @@ body .lbl,body label:has(+ :is(input,select,textarea)),#page-settings .srow:has(
 #page-home #cardReminders .due-badge{white-space:normal!important;}
 #page-home .home-upcoming-unit{white-space:normal;overflow-wrap:anywhere;}
 #page-home .home-upcoming-side{max-width:34%;}
+
+/* v172 — action labels stay on one line; groups reflow, not their text.
+   Content-bearing list buttons and user-entered names remain wrap-friendly. */
+button:is(.primary,.secondary,.ghost,.icon-btn,.rowbtn,.action-sheet-btn,.route-option,.see-all-btn,.text-link,.text-accent,.friend-delete-btn,.friend-edit-btn,.bill-import-button),
+.modal-actions>button,.route-form-actions>button,.btnrow>button,.seg>button,
+.receipt-picker,.global-actions-menu>button,.route-summary-modal-actions>button {
+  white-space:nowrap!important;
+  overflow-wrap:normal!important;
+  word-break:normal!important;
+}
+button:is(.primary,.secondary,.ghost,.icon-btn,.rowbtn,.action-sheet-btn,.route-option,.see-all-btn,.friend-delete-btn,.friend-edit-btn)>span:not(.sr-only),
+.global-actions-menu>button>span:not(.sr-only),.seg>button>span:not(.sr-only){
+  white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;
+}
+/* Let the available width and actual font metrics determine when to stack. */
+#page-expenses #walletTransactionsPanel .wallet-detail-actions,
+.receipt-scan-actions,.route-summary-modal-actions {
+  display:flex!important;flex-wrap:wrap;align-items:stretch;min-width:0;
+}
+#page-expenses #walletTransactionsPanel .wallet-detail-actions>button,
+.receipt-scan-actions>.receipt-picker,.route-summary-modal-actions>button {
+  flex:1 1 max-content;min-width:max-content;width:auto!important;max-width:100%;
+  white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;
+}
+#page-expenses #walletTransactionsPanel .wallet-detail-actions>button{
+  min-width:max-content;gap:6px;padding-inline:10px!important;overflow:visible;
+}
+#page-expenses #walletTransactionsPanel .wallet-detail-actions .wd-ico{
+  width:16px;height:18px;flex:0 0 16px;
+}
+#page-expenses #walletTransactionsPanel .wallet-detail-actions .wd-txt{
+  flex:0 0 auto;white-space:nowrap!important;overflow-wrap:normal!important;
+  word-break:normal!important;overflow:visible!important;text-overflow:clip!important;
+  line-height:1.35!important;
+}
+.seg{flex-wrap:wrap;}
+.seg>button{flex:1 1 max-content;min-width:max-content;}
+#app #journeyDetail #journeyItineraryTabs button{white-space:nowrap!important;flex:1 1 max-content;}
+#routeTicketOverlay .route-ticket-person>.row2{display:flex;flex-wrap:wrap;align-items:center;}
+#routeTicketOverlay .route-ticket-person>.row2>input{flex:1 1 80px;min-width:0;width:auto;}
+#routeTicketOverlay .route-ticket-person .route-drive-add{flex:1 1 max-content;width:auto;min-width:max-content;white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important;}
+#routeTicketOverlay .route-drive-add-inner span{white-space:nowrap!important;overflow-wrap:normal!important;}

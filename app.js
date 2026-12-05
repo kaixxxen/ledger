@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// v171: native Apple typography, Inter, centered wallet and a simplified Home.
+// v172: single-line action labels and responsive button groups.
 
 
 const CFG = window.LEDGER_CONFIG || {};
