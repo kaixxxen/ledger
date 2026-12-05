@@ -5370,3 +5370,88 @@ svg.ld-icon{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.3em
   #splitDetailView > .top.top-split-header > .split-header-left{width:auto;flex:1 1 0;}
   #splitDetailView > .top.top-split-header > .split-header-left #splitPersonName{font-size:var(--fs-md)!important;}
 }
+
+/* v165 — consistent spacing, readable text blocks, and saved friends */
+:root{
+  --ledger-content-edge:16px;
+  --ledger-copy-leading:1.45;
+  --ledger-heading-leading:1.24;
+}
+#app{
+  line-height:var(--ledger-copy-leading);
+  letter-spacing:-.005em;
+}
+#app :is(h1,h2,h3,.bill-name,.journey-detail-name h2,.route-overview-main h3,.settings-fold-label strong){
+  line-height:var(--ledger-heading-leading)!important;
+  letter-spacing:-.02em;
+}
+#app :is(.muted,.fine,small,.journey-tile-info small,.route-card-address,.route-overview-main p,.route-ticket-main small){
+  line-height:1.45!important;
+}
+#app :is(.card,.bill-card,.bill-expense-card,.journey-tile,.journey-stop,.route-file-row,.route-member,.route-ticket-person,.route-ticket-detail-file,.wallet-transactions-panel){
+  border-radius:18px!important;
+}
+#app #billsList .bill-card,
+#app #journeyList .journey-tile,
+#page-journeys .journey-stop,
+#page-journeys #journeyDetail .route-overview-main,
+#routeTicketDetailBody .route-ticket-detail-file,
+#routeTicketDetailBody .route-ticket-detail-list-row,
+#routeTicketOverlay .route-ticket-person,
+#page-settings .card.group{
+  padding-left:var(--ledger-content-edge)!important;
+  padding-right:var(--ledger-content-edge)!important;
+  box-sizing:border-box;
+}
+#page-settings .card.group{padding-top:0!important;padding-bottom:0!important;}
+#page-settings .srow{padding:14px 0!important;gap:14px;}
+#page-settings .srow .k,
+#page-settings .srow .v{line-height:1.4;}
+#app :is(.bill-card-info,.journey-tile-info,.route-ticket-main,.journey-stop-main,.friend-item-copy){
+  min-width:0;
+}
+#app :is(#billsList .bill-name,
+  #billsList .bill-card small.muted.fine,
+  #journeyList .journey-tile .bill-name,
+  #journeyList .journey-tile .route-card-address,
+  #page-journeys #journeyDetail .route-overview-main h3,
+  #page-journeys #journeyDetail .route-overview-main p,
+  #routeTicketDetailBody .route-ticket-detail-hero-copy strong,
+  #routeTicketDetailBody .route-ticket-detail-hero-copy small){
+  white-space:normal!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+  overflow-wrap:anywhere;
+}
+#page-journeys #journeyDetail .route-overview-main{
+  padding-top:22px!important;
+  padding-bottom:22px!important;
+}
+#page-journeys #journeyDetail .route-overview-stats>div{
+  padding:14px 12px!important;
+}
+#page-journeys #journeyDetail .route-overview-stats strong,
+#page-journeys #journeyDetail .route-overview-stats small{
+  white-space:normal!important;
+  text-align:center;
+}
+#page-journeys .journey-tile .journey-tile-icon,
+#app #billsList .bill-card .bill-emoji{
+  border-radius:14px!important;
+}
+input,select,textarea,button{letter-spacing:inherit;}
+
+.friends-settings-form{display:grid;gap:14px;padding:16px 0;}
+.friends-settings-form .btnrow{justify-content:flex-start;}
+.friends-list{display:grid;gap:10px;padding:0 0 16px;}
+.friend-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--line);}
+.friend-item:first-child{border-top:0;}
+.friend-item-copy{display:grid;gap:4px;min-width:0;}
+.friend-item-copy strong{font-size:var(--fs-base);font-weight:650;color:var(--text);}
+.friend-item-copy span{font-size:var(--fs-sm);color:var(--muted);line-height:1.45;overflow-wrap:anywhere;}
+.friend-item-copy small{font-size:inherit;color:inherit;}
+.friend-delete-btn{height:38px;min-width:78px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--bad);font-weight:650;}
+.friend-empty{display:grid;gap:6px;padding:2px 0 16px;color:var(--muted);}
+.friend-empty strong{color:var(--text);font-size:var(--fs-base);font-weight:650;}
+
+#newParticipantName,#routeParticipantInput,#friendNickInput,#friendLookupInput{padding-inline:14px!important;}

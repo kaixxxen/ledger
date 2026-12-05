@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// v164: Apple retains the native system font; other platforms use Satoshi.
+// v165: Satoshi remains the non-Apple font; friends, spacing, and icon refresh added.
 // iPadOS can identify as Macintosh, so detect touch-capable Mac-like devices too.
 try {
   const platformName = String(navigator.platform || '');
@@ -157,6 +157,26 @@ const isMeParticipant = p => mode === 'cloud' && profile && p.code === profile.c
 const partLabel = p => p.code ? `${p.name || 'Ledger user'} (#${p.code})` : p.name;
 const labelFor = (g, key) => { const p = (g.participants || []).find(x => x.key === key); return p ? partLabel(p) : String(key); };
 const shortFor = (g, key) => { const p = (g.participants || []).find(x => x.key === key); return p ? p.name : String(key); };
+const normalizeFriendNickname = value => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const friendToParticipant = friend => ({ key: friend.code || friend.name, name: friend.name, code: friend.code || null });
+function findFriendByQuery(raw) {
+  const q = normalizeFriendNickname(raw);
+  if (!q) return null;
+  const friends = Array.isArray(state?.friends) ? state.friends : [];
+  let hit = friends.find(f => normalizeFriendNickname(f.nickname) === q);
+  if (hit) return hit;
+  const starts = friends.filter(f => normalizeFriendNickname(f.nickname).startsWith(q));
+  return starts.length === 1 ? starts[0] : null;
+}
+function refreshFriendDatalists() {
+  const list = $('friendNicknameSuggestions');
+  if (!list) return;
+  list.innerHTML = (Array.isArray(state?.friends) ? state.friends : [])
+    .slice()
+    .sort((a, b) => a.nickname.localeCompare(b.nickname))
+    .map(f => `<option value="${esc(f.nickname)}">${esc(f.name)}${f.code ? ' (#' + esc(f.code) + ')' : ''}</option>`)
+    .join('');
+}
 
 const money = n => {
   n = Number(n) || 0;
@@ -217,6 +237,7 @@ function blank() {
     cards: [],
     billGroups: [],
     journeys: [],
+    friends: [],
     fixedTx: [],
     budget: 0,
     uiPrefs: null, // account-scoped pins, manual orders, sorting, and appearance settings
@@ -307,6 +328,26 @@ function normalize(raw) {
       }))
     };
   });
+
+  const seenFriendNicknames = new Set();
+  s.friends = (Array.isArray(s.friends) ? s.friends : []).filter(Boolean).map(f => {
+    const nickname = String((f && (f.nickname || f.nick)) || '').trim().slice(0, 32);
+    const code = parseLedgerId(f && f.code ? String(f.code) : '');
+    const name = String((f && (f.name || f.displayName || code || '')) || '').trim().slice(0, 80);
+    return {
+      id: String((f && f.id) || ('fr_' + uid())),
+      nickname,
+      name,
+      code: code || null,
+      createdAt: String((f && f.createdAt) || '')
+    };
+  }).filter(f => {
+    const key = String(f.nickname || '').trim().toLowerCase();
+    if (!key || seenFriendNicknames.has(key) || !String(f.name || '').trim()) return false;
+    seenFriendNicknames.add(key);
+    return true;
+  });
+
 
   s.fixedTx = (Array.isArray(s.fixedTx) ? s.fixedTx : []).map(f => ({
     id: String(f.id || 'f_' + Date.now() + Math.random()),
@@ -1346,6 +1387,91 @@ function renderPendingParticipants() {
     };
   });
 }
+
+async function resolveContactInput(raw, { collection = [], allowPlainName = true, lookupToastPrefix = '' } = {}) {
+  const value = String(raw || '').trim();
+  if (!value) return { error: 'Enter a name, nickname, or Ledger ID.' };
+  const code = parseLedgerId(value);
+  const friend = !code ? findFriendByQuery(value) : null;
+  let person = null;
+  let source = 'manual';
+  if (friend) {
+    person = friendToParticipant(friend);
+    source = 'friend';
+  } else if (code) {
+    if (mode !== 'cloud' || !sb) return { error: 'Sign in to add people by Ledger ID.' };
+    const r = await rpcOk(sb.rpc('lookup_profiles', { p_codes: [code] }), "Couldn't look up that ID. Check your connection.");
+    if (!r) return { aborted: true };
+    const hit = (r.data || [])[0];
+    if (!hit) return { error: `No Ledger account found for #${code}.` };
+    person = { key: code, name: hit.nick || 'Ledger user', code };
+    source = 'ledger';
+  } else if (allowPlainName) {
+    if (/^#|^[a-zA-Z]{3}-?\d/.test(value)) return { error: 'Enter a valid Ledger ID (ABC-123456) or a person’s name.' };
+    person = { key: value, name: value.slice(0, 80), code: null };
+  } else {
+    return { error: 'Pick a saved friend or enter a valid Ledger ID.' };
+  }
+  if (!person) return { error: 'Could not add that person.' };
+  if (Array.isArray(collection) && collection.some(p => samePerson(p, person))) return { error: 'That person is already added.' };
+  return { person, source, friend };
+}
+
+async function saveFriendFromSettings() {
+  const nickEl = $('friendNickInput');
+  const lookupEl = $('friendLookupInput');
+  if (!nickEl || !lookupEl) return;
+  const nickname = String(nickEl.value || '').trim().slice(0, 32);
+  const nickKey = normalizeFriendNickname(nickname);
+  const raw = String(lookupEl.value || '').trim();
+  if (!nickname || !raw) {
+    toast('Enter a unique nickname and a Ledger ID or name.');
+    return;
+  }
+  const duplicate = (state.friends || []).find(f => normalizeFriendNickname(f.nickname) === nickKey);
+  if (duplicate) {
+    toast('That nickname is already saved. Please choose another one.');
+    return;
+  }
+  const button = $('btnSaveFriend');
+  if (button) button.disabled = true;
+  try {
+    const result = await resolveContactInput(raw, { collection: [], allowPlainName: true });
+    if (result.aborted) return;
+    if (result.error) {
+      toast(result.error);
+      return;
+    }
+    state.friends = Array.isArray(state.friends) ? state.friends : [];
+    state.friends.push({
+      id: 'fr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+      nickname,
+      name: result.person.name,
+      code: result.person.code || null,
+      createdAt: new Date().toISOString()
+    });
+    save();
+    renderSettings();
+    renderAll();
+    nickEl.value = '';
+    lookupEl.value = '';
+    toast(`Saved ${nickname}.`);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+function deleteSavedFriend(id) {
+  const friend = (state.friends || []).find(f => String(f.id) === String(id));
+  if (!friend) return;
+  if (!confirm(`Delete ${friend.nickname} from your saved friends?`)) return;
+  state.friends = (state.friends || []).filter(f => String(f.id) !== String(id));
+  save();
+  renderSettings();
+  renderAll();
+  toast(`Deleted ${friend.nickname}.`);
+}
+
 
 function updateModalEmojiDisplay(emojiVal) {
   const val = billEmoji(emojiVal);
@@ -2657,6 +2783,19 @@ function renderSettings() {
   $$('#fontSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === fs));
   if ($('setNickname') && document.activeElement !== $('setNickname')) $('setNickname').value = state.nickname || '';
   if ($('setCur') && document.activeElement !== $('setCur')) $('setCur').value = state.cur;
+  const friends = Array.isArray(state.friends) ? state.friends.slice().sort((a, b) => a.nickname.localeCompare(b.nickname)) : [];
+  if ($('friendsCount')) $('friendsCount').textContent = friends.length ? `${friends.length} saved` : 'None';
+  if ($('friendsList')) {
+    $('friendsList').innerHTML = friends.length ? friends.map(friend => `
+      <div class="friend-item" data-friend-id="${esc(friend.id)}">
+        <div class="friend-item-copy">
+          <strong>${esc(friend.nickname)}</strong>
+          <span>${esc(friend.name)}${friend.code ? ` <small>(#${esc(friend.code)})</small>` : ''}</span>
+        </div>
+        <button type="button" class="friend-delete-btn" data-friend-delete="${esc(friend.id)}" aria-label="Delete ${esc(friend.nickname)}">Delete</button>
+      </div>`).join('') : '<div class="friend-empty"><strong>No saved friends yet</strong><span>Save frequent people here, then type their nickname when adding them to Bills or Itineraries.</span></div>';
+  }
+  refreshFriendDatalists();
 }
 
 const THEMES = ['system', 'light', 'dark'];
@@ -3489,25 +3628,19 @@ function bind() {
     const btn = $('btnAddParticipantBtn');
     const raw = input.value.trim();
     if (!raw) return;
-    const code = parseLedgerId(raw);
-
-    if (code) {
-      if (mode !== 'cloud' || !sb) { toast('Sign in to add people by Ledger ID.'); return; }
-      if (pendingParticipants.some(p => p.code === code)) { toast('That person is already added.'); return; }
-      btn.disabled = true;
-      const r = await rpcOk(sb.rpc('lookup_profiles', { p_codes: [code] }), "Couldn't look up that ID. Check your connection.");
-      btn.disabled = false;
-      if (!r) return;
-      const hit = (r.data || [])[0];
-      if (!hit) { toast(`No Ledger account found for #${code}.`); return; }
-      pendingParticipants.push({ key: code, name: hit.nick || 'Ledger user', code });
-      toast(`Added ${hit.nick || 'Ledger user'} (#${code})`);
-    } else {
-      if (pendingParticipants.some(p => !p.code && p.name.toLowerCase() === raw.toLowerCase())) { toast('That name is already added.'); return; }
-      pendingParticipants.push({ key: raw, name: raw, code: null });
+    if (btn) btn.disabled = true;
+    try {
+      const result = await resolveContactInput(raw, { collection: pendingParticipants, allowPlainName: true });
+      if (result.aborted) return;
+      if (result.error) { toast(result.error); return; }
+      pendingParticipants.push(result.person);
+      if (result.source === 'ledger') toast(`Added ${result.person.name} (#${result.person.code})`);
+      else if (result.source === 'friend') toast(`Added ${result.person.name} from friends.`);
+      input.value = '';
+      renderPendingParticipants();
+    } finally {
+      if (btn) btn.disabled = false;
     }
-    input.value = '';
-    renderPendingParticipants();
   }
 
   if ($('btnAddParticipantBtn')) $('btnAddParticipantBtn').onclick = addPendingParticipant;
@@ -3954,6 +4087,14 @@ function bind() {
   on('setCur', 'change', () => {
     const v = $('setCur').value.trim();
     if (v) { state.cur = v.slice(0, 4); save(); renderAll(); }
+  });
+  on('btnSaveFriend', 'click', () => saveFriendFromSettings());
+  on('friendNickInput', 'keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveFriendFromSettings(); } });
+  on('friendLookupInput', 'keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveFriendFromSettings(); } });
+  on('friendsList', 'click', e => {
+    const btn = e.target.closest('[data-friend-delete]');
+    if (!btn) return;
+    deleteSavedFriend(btn.dataset.friendDelete);
   });
 
   if ($('csv')) $('csv').onclick = exportCsv;
@@ -4746,23 +4887,14 @@ function routeTravelerChips(){
 async function addRouteTraveler(){
   const el=$('routeParticipantInput'),button=$('routeParticipantAdd');if(!el)return;
   const raw=el.value.trim();if(!raw)return;
-  const code=parseLedgerId(raw);let person;
-  if(code){
-    if(mode!=='cloud'||!sb||!user){toast('Sign in to invite someone by Ledger ID');return;}
-    if(routeTravelerDraft.some(p=>p.code===code)){toast('Already added');return;}
-    button.disabled=true;
-    try{
-      const result=await sb.rpc('lookup_profiles',{p_codes:[code]});
-      if(result.error){toast('Could not look up Ledger ID: '+result.error.message);return;}
-      const hit=(result.data||[])[0];if(!hit){toast('Ledger ID not found: #'+code);return;}
-      person={name:hit.nick||'Ledger user',code};
-    }finally{button.disabled=false;}
-  }else{
-    if(/^#|^[a-zA-Z]{3}-?\d/.test(raw)){toast('Enter a valid Ledger ID (ABC-123456) or a person’s name');return;}
-    if(routeTravelerDraft.some(p=>!p.code&&p.name.toLowerCase()===raw.toLowerCase())){toast('Already added');return;}
-    person={name:raw.slice(0,80),code:null};
-  }
-  routeTravelerDraft.push(person);el.value='';routeTravelerChips();el.focus();
+  if(button)button.disabled=true;
+  try{
+    const result=await resolveContactInput(raw,{collection:routeTravelerDraft,allowPlainName:true});
+    if(result.aborted)return;
+    if(result.error){toast(result.error);return;}
+    routeTravelerDraft.push({name:result.person.name,code:result.person.code||null});
+    el.value='';routeTravelerChips();el.focus();
+  }finally{if(button)button.disabled=false;}
 }
 function openRouteArchives(){routeArchiveView=true;activeJourneyId=null;renderJourneys();}
 function openJourneyForm(j=null){
