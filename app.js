@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// v169: Google Sans Flex typography on all platforms; existing friend aliases retained.
+// v171: native Apple typography, Inter, centered wallet and a simplified Home.
 
 
 const CFG = window.LEDGER_CONFIG || {};
@@ -1028,23 +1028,25 @@ function renderUpcomingItineraryCountdowns(){
   const home=$('page-home');if(!home)return;
   let panel=$('homeUpcomingItineraries');
   if(!panel){
-    panel=document.createElement('section');panel.id='homeUpcomingItineraries';panel.className='card home-upcoming-itineraries';
-    const after=home.querySelector('.stats');(after?.parentElement||home).insertBefore(panel,after?.nextSibling||null);
+    panel=document.createElement('section');panel.id='homeUpcomingItineraries';panel.className='home-section home-upcoming-itineraries';
+    home.insertBefore(panel, home.querySelector('.home-cols'));
   }
   const todayISO=today();
   const routes=journeysAll().filter(j=>!j.archived&&isIsoDate(j.startDate)&&j.startDate>=todayISO)
     .sort((a,b)=>a.startDate.localeCompare(b.startDate)).slice(0,2);
+  home.classList.toggle('has-upcoming',routes.length>0);
+  panel.classList.add('home-upcoming-itineraries');
   panel.hidden=!routes.length;
   if(!routes.length){panel.replaceChildren();return;}
   // ISO dates are calendar dates; UTC subtraction avoids daylight-saving drift.
   const dayNumber=iso=>Date.parse(iso+'T00:00:00Z')/86400000;
-  const markup='<h2 class="home-upcoming-title">Upcoming itineraries</h2>'+routes.map(j=>{
+  const markup='<h2 class="home-upcoming-title">Upcoming itineraries</h2><div class="home-upcoming-list">'+routes.map(j=>{
     const days=Math.max(0,dayNumber(j.startDate)-dayNumber(todayISO));
     const label=days===0?'Departure day':days===1?'day left':'days left';
     const formatted=new Date(j.startDate+'T12:00:00').toLocaleDateString(undefined,{day:'2-digit',month:'short',year:'numeric'});
     const countdown=days===0?'Today':String(days);
     return `<button type="button" class="home-upcoming-row" data-itinerary-id="${esc(j.id)}" aria-label="Open ${esc(j.title)} itinerary, ${days===0?'today':days+' '+label}"><span class="home-upcoming-emoji" aria-hidden="true">${esc(j.emoji||'🧭')}</span><span class="home-upcoming-main"><strong class="home-upcoming-title-text">${esc(j.title)}</strong><span class="home-upcoming-meta">${esc(formatted)}${j.destination?' · '+esc(j.destination):''}</span></span><span class="home-upcoming-side"><strong class="home-upcoming-number${days===0?' is-today':''}">${countdown}</strong><span class="home-upcoming-unit">${label}</span></span></button>`;
-  }).join('');
+  }).join('')+'</div>';
   if(panel._upcomingMarkup!==markup || !panel.firstChild){panel.innerHTML=markup;panel._upcomingMarkup=markup;}
   if(!panel.dataset.bound){panel.dataset.bound='1';panel.addEventListener('click',e=>{
     const row=e.target.closest('[data-itinerary-id]');if(!row)return;
@@ -1191,9 +1193,9 @@ function renderCardReminders() {
     const badge = dueBadge(c);
     const dueDate = c.dueDate instanceof Date && !isNaN(c.dueDate) ? fmtLong(c.dueDate) : 'Not set';
     return `<button type="button" class="card-reminder-item" data-id="${esc(c.id)}" aria-label="View ${esc(c.bank)} ${esc(c.name)} payment">
+      <span class="home-payment-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg></span>
       <span class="card-reminder-main">
-        <span class="card-reminder-bank">${esc(c.bank)}</span>
-        <strong class="card-reminder-name">${esc(c.name)}</strong>
+        <strong class="card-reminder-name">${esc(c.bank)} · ${esc(c.name)}</strong>
         <span class="card-reminder-due">Due ${esc(dueDate)}</span>
       </span>
       <span class="card-reminder-side">
@@ -2762,7 +2764,13 @@ function renderWalletCards() {
   if($('walletCards'))$('walletCards').innerHTML=sorted.length?sorted.map(walletCardMarkup).join(''):
     '<div class="wallet-empty"><strong>No credit cards yet</strong><span>Add a card to track its due amount and expenses.</span><button class="primary" type="button" id="walletEmptyAdd">Add your first card</button></div>';
   if(!sorted.some(c=>c.id===selectedWalletCardId))selectedWalletCardId=sorted[0]?.id||null;
-  if($('walletCards'))$('walletCards').classList.toggle('is-single',sorted.length===1);
+  $('walletMainView')?.classList.toggle('is-empty',!sorted.length);
+  if($('walletCards')){
+    $('walletCards').classList.toggle('is-single',sorted.length===1);
+    $('walletCards').classList.toggle('is-empty',!sorted.length);
+    if(!sorted.length){$('walletCards').scrollLeft=0;}
+  }
+  if($('walletCarouselPosition'))$('walletCarouselPosition').hidden=sorted.length<2;
   armWalletCardLongPress();
   walletSetActiveCard(selectedWalletCardId,false);
   renderWalletDetail();
@@ -6105,14 +6113,8 @@ function installFixedViewport(){
   const cancelZoom=e=>{if(e.cancelable)e.preventDefault();};
   ['gesturestart','gesturechange'].forEach(type=>document.addEventListener(type,cancelZoom,{passive:false}));
   document.addEventListener('touchmove',e=>{if(e.touches.length>1)cancelZoom(e);},{passive:false});
-  // Safari can auto-zoom small editable controls: enforce the minimum even
-  // for dynamically generated inputs with legacy component-specific styles.
-  document.addEventListener('focusin',e=>{
-    const field=e.target;
-    if(field.matches?.('input:not([type=checkbox]):not([type=radio]),select,textarea,[contenteditable=true]')&&parseFloat(getComputedStyle(field).fontSize)<16){
-      field.style.setProperty('font-size','16px','important');
-    }
-  },true);
+  // v170: CSS applies the 16px minimum only on iOS/iPadOS. Do not set
+  // persistent inline font sizes on focus: they override the text-size setting.
 }
 installFixedViewport();
 boot();
