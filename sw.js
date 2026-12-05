@@ -1,4 +1,4 @@
-const CACHE='ledger-v166-minimal-itinerary-fixed-viewport';
+const CACHE='ledger-v167-private-nicknames-glacial';
 const SHELL = [
   'index.html', 'styles.css', 'app.js', 'config.js', 'google-picker-config.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'
@@ -61,8 +61,7 @@ self.addEventListener('fetch', e => {
     e.respondWith(networkFirst(req, req.mode === 'navigate' ? 'index.html' : null));
     return;
   }
-  const isFont = (url.hostname === 'api.fontshare.com' && url.pathname === '/v2/css') ||
-                 (url.hostname === 'cdn.fontshare.com' && req.destination === 'font');
+  const isFont = url.hostname === 'cdn.jsdelivr.net' && url.pathname.startsWith('/npm/typeface-glacial-indifference@1.1.14/files/') && req.destination === 'font';
   const isAuthLib = url.hostname === 'cdn.jsdelivr.net' && url.pathname.startsWith('/npm/@supabase/');
   if (isFont || isAuthLib) e.respondWith(cacheFirst(req));
 });

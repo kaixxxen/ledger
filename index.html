@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
 <script>
-  /* Apply saved appearance and native Apple typography before the first paint. */
+  /* Apply saved appearance before the first paint. */
   (function () {
     var d = document.documentElement;
     try {
@@ -28,32 +28,15 @@
     } catch (e) {}
     try {
       var s = localStorage.getItem('ledger.fontScale');
-      if (['1', '1.1', '1.2', '1.35'].indexOf(s) > -1) d.style.setProperty('--fs-scale', s);
+      d.style.setProperty('--fs-scale', ['1', '1.1', '1.2', '1.35'].indexOf(s) > -1 ? s : '1');
     } catch (e) {}
-    // Apple uses native SF Pro. Other platforms load Satoshi from Fontshare.
     var ua = navigator.userAgent || '';
     var platform = navigator.platform || '';
     var ios = /iPhone|iPad|iPod/i.test(ua) || (/^Mac/i.test(platform) && navigator.maxTouchPoints > 1);
-    var apple = /iPhone|iPad|iPod|Macintosh|MacIntel|MacPPC|Mac68K|Mac OS X/i.test(platform + ' ' + ua) && !/Windows|Android/i.test(ua + ' ' + platform);
     if (ios) d.setAttribute('data-os', 'ios');
-    d.setAttribute('data-apple-font', String(apple));
-    if (!apple) {
-      var preconnect = document.createElement('link');
-      preconnect.rel = 'preconnect';
-      preconnect.href = 'https://api.fontshare.com';
-      document.head.appendChild(preconnect);
-      var fontCdn = document.createElement('link');
-      fontCdn.rel = 'preconnect';
-      fontCdn.href = 'https://cdn.fontshare.com';
-      fontCdn.crossOrigin = 'anonymous';
-      document.head.appendChild(fontCdn);
-      var fontLink = document.createElement('link');
-      fontLink.rel = 'stylesheet';
-      fontLink.href = 'https://api.fontshare.com/v2/css?f[]=satoshi@1&display=swap';
-      document.head.appendChild(fontLink);
-    }
   })();
 </script>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -538,8 +521,8 @@
               <label class="lbl" for="friendLookupInput">Ledger ID or name</label>
               <input id="friendLookupInput" type="text" maxlength="100" placeholder="e.g. ABC-123456 or Jules">
             </div>
-            <p class="fine">Saved friends sync with your account and appear as suggestions in Bills and Itineraries. Type their nickname, then tap <strong>Add</strong>.</p>
-            <div class="btnrow"><button type="button" id="btnSaveFriend" class="secondary">Save friend</button></div>
+            <p class="fine">Your private nicknames appear throughout Bills and Itineraries and sync with your account. Type a saved nickname, then tap <strong>Add</strong>.</p>
+            <div class="btnrow"><button type="button" id="btnSaveFriend" class="secondary">Save friend</button><button type="button" id="btnCancelFriendEdit" class="secondary" hidden>Cancel edit</button></div>
           </div>
         </div>
         <div class="card group friends-saved-card">
@@ -637,7 +620,7 @@
       <div>
         <div class="who">Made by Eric S.</div>
         <p>Hi, I'm Eric, the maker of Ledger. I built it as a calm, clutter-free way to keep track of everyday spending.</p>
-        <p class="fine">Ledger · Version 2.8 · Build 166</p>
+        <p class="fine">Ledger · Version 2.9 · Build 167</p>
       </div>
     </div>
       </div>

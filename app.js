@@ -1,15 +1,7 @@
 (() => {
 'use strict';
 
-// v166: compact itineraries and fixed-scale mobile viewport.
-// iPadOS can identify as Macintosh, so detect touch-capable Mac-like devices too.
-try {
-  const platformName = String(navigator.platform || '');
-  const agent = String(navigator.userAgent || '');
-  const isApplePlatform = /iPhone|iPad|iPod|Macintosh|MacIntel|MacPPC|Mac68K|Mac OS X/i.test(platformName + ' ' + agent)
-    && !/Windows|Android/i.test(agent);
-  document.documentElement.setAttribute('data-apple-font', String(isApplePlatform));
-} catch (_) { /* Keep the CSS fallback if device identification is unavailable. */ }
+// v167: private friend aliases and unified Glacial Indifference typography.
 
 
 const CFG = window.LEDGER_CONFIG || {};
@@ -154,9 +146,22 @@ function meParticipant() {
   return { key: n, name: n, code: null };
 }
 const isMeParticipant = p => mode === 'cloud' && profile && p.code === profile.code;
-const partLabel = p => p.code ? `${p.name || 'Ledger user'} (#${p.code})` : p.name;
+// Apply account-private aliases only to display text; never change participant keys or shared names.
+function friendDisplayName(person, fallback = 'Ledger user') {
+  if (!person) return fallback;
+  const name = String(person.name || person.display_name || fallback);
+  const code = parseLedgerId(person.code || person.ledger_code || person.key || '');
+  if (code && code === profile?.code) return name;
+  if (user && person.user_id === user.id) return displayName();
+  if (!code && normalizeFriendNickname(name) === normalizeFriendNickname(displayName())) return name;
+  const friends = state.friends || [];
+  const hits = code ? friends.filter(f => parseLedgerId(f.code) === code) : friends.filter(f => !f.code && normalizeFriendNickname(f.name) === normalizeFriendNickname(name));
+  return hits.length === 1 ? hits[0].nickname : name;
+}
+const memberDisplayName = (member, fallback = 'Traveler') => friendDisplayName(member, fallback);
+const partLabel = p => p.code ? `${friendDisplayName(p)} (#${p.code})` : friendDisplayName(p);
 const labelFor = (g, key) => { const p = (g.participants || []).find(x => x.key === key); return p ? partLabel(p) : String(key); };
-const shortFor = (g, key) => { const p = (g.participants || []).find(x => x.key === key); return p ? p.name : String(key); };
+const shortFor = (g, key) => { const p = (g.participants || []).find(x => x.key === key); return p ? friendDisplayName(p) : String(key); };
 const normalizeFriendNickname = value => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
 const friendToParticipant = friend => ({ key: friend.code || friend.name, name: friend.name, code: friend.code || null });
 function findFriendByQuery(raw) {
@@ -165,8 +170,7 @@ function findFriendByQuery(raw) {
   const friends = Array.isArray(state?.friends) ? state.friends : [];
   let hit = friends.find(f => normalizeFriendNickname(f.nickname) === q);
   if (hit) return hit;
-  const starts = friends.filter(f => normalizeFriendNickname(f.nickname).startsWith(q));
-  return starts.length === 1 ? starts[0] : null;
+  return null;
 }
 function refreshFriendDatalists() {
   const list = $('friendNicknameSuggestions');
@@ -342,7 +346,7 @@ function normalize(raw) {
       createdAt: String((f && f.createdAt) || '')
     };
   }).filter(f => {
-    const key = String(f.nickname || '').trim().toLowerCase();
+    const key = normalizeFriendNickname(f.nickname);
     if (!key || seenFriendNicknames.has(key) || !String(f.name || '').trim()) return false;
     seenFriendNicknames.add(key);
     return true;
@@ -418,7 +422,7 @@ function normalize(raw) {
     routeSort: ['manual','az','za','date','newest'].includes(prefs.routeSort) ? prefs.routeSort : 'manual',
     theme: ['system','light','dark'].includes(prefs.theme) ? prefs.theme : 'dark',
     accent: ['graphite','lavender','sage','rose','peach','mist'].includes(prefs.accent) ? prefs.accent : 'graphite',
-    fontScale: ['1','1.1','1.2','1.35'].includes(prefs.fontScale) ? prefs.fontScale : '1.2'
+    fontScale: ['1','1.1','1.2','1.35'].includes(prefs.fontScale) ? prefs.fontScale : '1'
   } : null;
   s.budget = Number(s.budget) > 0 ? Number(s.budget) : 0;
   s.cur = String(s.cur || '₱').slice(0, 4);
@@ -1417,6 +1421,26 @@ async function resolveContactInput(raw, { collection = [], allowPlainName = true
   return { person, source, friend };
 }
 
+let editingFriendId = null;
+function resetFriendEditor() {
+  editingFriendId = null;
+  if ($('friendNickInput')) $('friendNickInput').value = '';
+  if ($('friendLookupInput')) { $('friendLookupInput').value = ''; $('friendLookupInput').disabled = false; }
+  if ($('btnSaveFriend')) $('btnSaveFriend').textContent = 'Save friend';
+  if ($('btnCancelFriendEdit')) $('btnCancelFriendEdit').hidden = true;
+}
+function editSavedFriend(id) {
+  const friend = (state.friends || []).find(f => String(f.id) === String(id));
+  if (!friend) return;
+  editingFriendId = friend.id;
+  $('friendNickInput').value = friend.nickname;
+  $('friendLookupInput').value = friend.code || friend.name;
+  $('friendLookupInput').disabled = true;
+  $('btnSaveFriend').textContent = 'Save nickname';
+  $('btnCancelFriendEdit').hidden = false;
+  $('friendNickInput').focus();
+  $('friendNickInput').select();
+}
 async function saveFriendFromSettings() {
   const nickEl = $('friendNickInput');
   const lookupEl = $('friendLookupInput');
@@ -1428,12 +1452,20 @@ async function saveFriendFromSettings() {
     toast('Enter a unique nickname and a Ledger ID or name.');
     return;
   }
-  const duplicate = (state.friends || []).find(f => normalizeFriendNickname(f.nickname) === nickKey);
+  if (parseLedgerId(nickname)) { toast('Choose a nickname that is not a Ledger ID.'); return; }
+  const duplicate = (state.friends || []).find(f => f.id !== editingFriendId && normalizeFriendNickname(f.nickname) === nickKey);
   if (duplicate) {
     toast('That nickname is already saved. Please choose another one.');
     return;
   }
+  if (editingFriendId) {
+    const friend = (state.friends || []).find(f => f.id === editingFriendId);
+    if (!friend) { resetFriendEditor(); toast('Friend no longer exists.'); return; }
+    friend.nickname = nickname;
+    save(); resetFriendEditor(); renderAll(); toast('Nickname updated.'); return;
+  }
   const button = $('btnSaveFriend');
+  if (button?.disabled) return;
   if (button) button.disabled = true;
   try {
     const result = await resolveContactInput(raw, { collection: [], allowPlainName: true });
@@ -1443,6 +1475,8 @@ async function saveFriendFromSettings() {
       return;
     }
     state.friends = Array.isArray(state.friends) ? state.friends : [];
+    if (result.person.code && result.person.code === profile?.code) { toast('You cannot save your own Ledger ID as a friend.'); return; }
+    if (state.friends.some(f => samePerson(f, result.person))) { toast('This friend is already saved. Edit their nickname instead.'); return; }
     state.friends.push({
       id: 'fr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
       nickname,
@@ -1453,8 +1487,7 @@ async function saveFriendFromSettings() {
     save();
     renderSettings();
     renderAll();
-    nickEl.value = '';
-    lookupEl.value = '';
+    resetFriendEditor();
     toast(`Saved ${nickname}.`);
   } finally {
     if (button) button.disabled = false;
@@ -1466,6 +1499,7 @@ function deleteSavedFriend(id) {
   if (!friend) return;
   if (!confirm(`Delete ${friend.nickname} from your saved friends?`)) return;
   state.friends = (state.friends || []).filter(f => String(f.id) !== String(id));
+  if (editingFriendId === friend.id) resetFriendEditor();
   save();
   renderSettings();
   renderAll();
@@ -1670,7 +1704,7 @@ function renderBillList() {
     attachLongPress(card,e=>{
       if(e.target?.closest?.('.bill-pin-btn,.bill-drag-handle'))return;
       const leaving=group.shared&&user&&group.createdBy!==user.id;
-      showActionSheet(group.name,`Members: ${group.participants.map(p=>p.name).join(', ')}`,[
+      showActionSheet(group.name,`Members: ${group.participants.map(p=>friendDisplayName(p)).join(', ')}`,[
         {icon:'pin',text:pins.has(String(group.id))?'Unpin Bill':'Pin to Top',action:()=>toggleBillPin(group.id)},
         {icon:'archive',text:'Archive Bill',action:async()=>{if(await setArchived(group,true)){renderBillList();toast(`Archived ${group.name}`);}}},
         {icon:'edit',text:'Edit Bill Details',action:()=>openBillEditor(group)},
@@ -2792,7 +2826,7 @@ function renderSettings() {
           <strong>${esc(friend.nickname)}</strong>
           <span>${esc(friend.name)}${friend.code ? ` <small>(#${esc(friend.code)})</small>` : ''}</span>
         </div>
-        <button type="button" class="friend-delete-btn" data-friend-delete="${esc(friend.id)}" aria-label="Delete ${esc(friend.nickname)}">Delete</button>
+        <div class="friend-item-actions"><button type="button" class="friend-edit-btn" data-friend-edit="${esc(friend.id)}" aria-label="Edit nickname for ${esc(friend.nickname)}">Edit</button><button type="button" class="friend-delete-btn" data-friend-delete="${esc(friend.id)}" aria-label="Delete ${esc(friend.nickname)}">Delete</button></div>
       </div>`).join('') : '<div class="friend-empty"><strong>No saved friends yet</strong><span>Save frequent people here, then type their nickname when adding them to Bills or Itineraries.</span></div>';
   }
   refreshFriendDatalists();
@@ -2804,9 +2838,9 @@ const ACCENTS = ['graphite','lavender','sage','rose','peach','mist'];
 function getAccent(){const v=lsGet('ledger.accent');return ACCENTS.includes(v)?v:'graphite';}
 function applyAccent(value){const v=ACCENTS.includes(value)?value:'graphite';document.documentElement.setAttribute('data-accent',v);$$('#accentPicker button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.accentChoice===v)));}
 const FONT_SCALES = ['1', '1.1', '1.2', '1.35'];   // 1 = the original (smallest) sizes
-function getFontScale() { const v = lsGet('ledger.fontScale'); return FONT_SCALES.includes(v) ? v : '1.2'; }
+function getFontScale() { const v = lsGet('ledger.fontScale'); return FONT_SCALES.includes(v) ? v : '1'; }
 function applyFontScale(v) {
-  if (!FONT_SCALES.includes(v)) v = '1.2';
+  if (!FONT_SCALES.includes(v)) v = '1';
   document.documentElement.style.setProperty('--fs-scale', v);
   $$('#fontSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
 }
@@ -2926,7 +2960,7 @@ function migratePersonalPrefs() {
     routeSort:lsGet('ledger.route.sort.'+account)||'manual',
     theme:lsGet('ledger.theme')||'dark',
     accent:lsGet('ledger.accent')||'graphite',
-    fontScale:lsGet('ledger.fontScale')||'1.2'
+    fontScale:lsGet('ledger.fontScale')||'1'
   };
   state.uiPrefs=normalize({uiPrefs:pref}).uiPrefs;
   save();
@@ -2957,6 +2991,7 @@ function saveAccountAppearance(which,value) {
 }
 
 function enterLocal() {
+  resetFriendEditor();
   resetSharedJourneys();
   mode = 'local'; user = null; lsSet('ledger.mode', 'local');
   state = readStore(KEY) || blank();
@@ -2966,6 +3001,7 @@ function enterLocal() {
 
 async function enterCloud(u) {
   if (mode === 'cloud' && user && user.id === u.id) { user = u; return; }
+  resetFriendEditor();
   resetSharedJourneys();
   mode = 'cloud'; user = u;
   lsDel('ledger.mode');
@@ -3010,7 +3046,7 @@ async function signOut() {
   if (uid0) { lsDel('ledger.cloud.' + uid0); lsDel('ledger.dirty.' + uid0); lsDel('ledger.profile.' + uid0); }
   lsDel('ledger.lastUser'); lsDel('ledger.mode');
   resetSharedJourneys();
-  mode = 'none'; user = null; profile = null; profileTried = false; state = blank();
+  mode = 'none'; user = null; profile = null; profileTried = false; state = blank(); resetFriendEditor();
   selectedGroupId = null;
   location.hash = ''; showAuth();
 }
@@ -3196,7 +3232,7 @@ function setupTripExpenseForm(group, exp) {
     const chosen=!exp || (data.shares && Object.hasOwn(data.shares,p.key));
     const value=data.orders && data.orders[p.key]!=null ? data.orders[p.key] :
       data.mode==='custom'&&data.shares ? data.shares[p.key] : '';
-    return `<div class="trip-member-row"><label><input type="checkbox" data-trip-member="${esc(p.key)}" ${chosen?'checked':''}> ${esc(p.name)}</label><input type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount" data-trip-amount="${esc(p.key)}" value="${esc(value)}"></div>`;
+    return `<div class="trip-member-row"><label><input type="checkbox" data-trip-member="${esc(p.key)}" ${chosen?'checked':''}> ${esc(friendDisplayName(p))}</label><input type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount" data-trip-amount="${esc(p.key)}" value="${esc(value)}"></div>`;
   }).join('');
   updateTripFormMode();
   if (data.category==='general' && data.mode==='custom') {
@@ -3285,7 +3321,7 @@ function renderTripSummary(group) {
     const shares=e.tripData&&e.tripData.shares || allocateTripCents(Number(e.amount||0),Object.fromEntries(keys.map(k=>[k,1]))) || {};
     Object.entries(shares).forEach(([k,v])=>owed[k]=(owed[k]||0)+Number(v||0));
   });
-  $('tripSummary').innerHTML=`<div class="trip-stat-grid"><div><small>Shared expenses</small><strong>${money(total(general))}</strong></div><div><small>Individual expenses</small><strong>${money(total(food))}</strong></div><div><small>Food delivery</small><strong>${money(total(delivery))}</strong></div></div><h2>Member breakdown</h2><div class="trip-table-wrap"><table class="trip-table"><thead><tr><th>Member</th><th>Paid</th><th>Share</th><th>Net*</th></tr></thead><tbody>${group.participants.map(p=>`<tr><td>${esc(p.name)}</td><td>${money(spent[p.key]||0)}</td><td>${money(owed[p.key]||0)}</td><td>${money((spent[p.key]||0)-(owed[p.key]||0))}</td></tr>`).join('')}</tbody></table></div><p class="fine">*Net before recorded reimbursements. See Balances for outstanding settlements.</p>`;
+  $('tripSummary').innerHTML=`<div class="trip-stat-grid"><div><small>Shared expenses</small><strong>${money(total(general))}</strong></div><div><small>Individual expenses</small><strong>${money(total(food))}</strong></div><div><small>Food delivery</small><strong>${money(total(delivery))}</strong></div></div><h2>Member breakdown</h2><div class="trip-table-wrap"><table class="trip-table"><thead><tr><th>Member</th><th>Paid</th><th>Share</th><th>Net*</th></tr></thead><tbody>${group.participants.map(p=>`<tr><td>${esc(friendDisplayName(p))}</td><td>${money(spent[p.key]||0)}</td><td>${money(owed[p.key]||0)}</td><td>${money((spent[p.key]||0)-(owed[p.key]||0))}</td></tr>`).join('')}</tbody></table></div><p class="fine">*Net before recorded reimbursements. See Balances for outstanding settlements.</p>`;
 }
 
 function bind() {
@@ -3634,8 +3670,8 @@ function bind() {
       if (result.aborted) return;
       if (result.error) { toast(result.error); return; }
       pendingParticipants.push(result.person);
-      if (result.source === 'ledger') toast(`Added ${result.person.name} (#${result.person.code})`);
-      else if (result.source === 'friend') toast(`Added ${result.person.name} from friends.`);
+      if (result.source === 'ledger') toast(`Added ${friendDisplayName(result.person)} (#${result.person.code})`);
+      else if (result.source === 'friend') toast(`Added ${friendDisplayName(result.person)} from friends.`);
       input.value = '';
       renderPendingParticipants();
     } finally {
@@ -4091,7 +4127,10 @@ function bind() {
   on('btnSaveFriend', 'click', () => saveFriendFromSettings());
   on('friendNickInput', 'keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveFriendFromSettings(); } });
   on('friendLookupInput', 'keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveFriendFromSettings(); } });
+  on('btnCancelFriendEdit','click',resetFriendEditor);
   on('friendsList', 'click', e => {
+    const edit = e.target.closest('[data-friend-edit]');
+    if (edit) { editSavedFriend(edit.dataset.friendEdit); return; }
     const btn = e.target.closest('[data-friend-delete]');
     if (!btn) return;
     deleteSavedFriend(btn.dataset.friendDelete);
@@ -4229,7 +4268,7 @@ async function persistJourney(j){
 function journeyFileRows(stopId){
   return journeyFiles.filter(f=>stopId===undefined||f.stop_id===stopId).map(f=>{
     const name=esc(f.display_name), assigned=journeyMembers.find(m=>m.user_id===f.assigned_user_id),stop=journeyById(activeJourneyId)?.stops.find(p=>p.id===f.stop_id);
-    return `<div class="route-file-row"><span class="route-file-name">${dimensionalIcon('clip')} ${name}<small>${f.assigned_user_id?'Private · '+esc(assigned?.display_name||'Assigned traveler'):'Shared with everyone'}${stop?' · '+esc(stop.title):''}</small></span><button type="button" class="secondary" data-route-file-open="${esc(f.id)}">Open</button>${user&&f.owner_id===user.id||journeyOwner(journeyById(activeJourneyId))?`<button class="secondary" type="button" data-route-file-remove="${esc(f.id)}">Remove</button>`:''}</div>`;
+    return `<div class="route-file-row"><span class="route-file-name">${dimensionalIcon('clip')} ${name}<small>${f.assigned_user_id?'Private · '+esc(memberDisplayName(assigned,'Assigned traveler')):'Shared with everyone'}${stop?' · '+esc(stop.title):''}</small></span><button type="button" class="secondary" data-route-file-open="${esc(f.id)}">Open</button>${user&&f.owner_id===user.id||journeyOwner(journeyById(activeJourneyId))?`<button class="secondary" type="button" data-route-file-remove="${esc(f.id)}">Remove</button>`:''}</div>`;
   }).join('');
 }
 function renderJourneyExtras(){
@@ -4241,10 +4280,10 @@ function renderJourneyExtras(){
   if($('journeySharingStatus'))$('journeySharingStatus').textContent=shared?'Shared · '+(journeyOwner(j)?'You manage this route':'Member access'):'Private route · saved to your Ledger';
   if($('journeyShareHint'))$('journeyShareHint').textContent=mode==='cloud'?'Share a route to invite people by Ledger ID and securely attach files.':'Sign in to sync routes and upload shared files.';
   if($('journeyInviteForm'))$('journeyInviteForm').hidden=!shared||!journeyOwner(j);
-  if($('journeyMemberList'))$('journeyMemberList').innerHTML=shared?(journeyMembers.map(m=>`<div class="route-member"><span>${dimensionalIcon('person')} ${esc(user&&m.user_id===user.id?displayName():(m.display_name||'Ledger user'))} ${m.ledger_code?'· #'+esc(m.ledger_code):''} ${m.user_id===j.ownerId?'(Owner)':''}</span>${journeyOwner(j)&&m.user_id!==j.ownerId?`<button type="button" class="secondary" data-route-remove-member="${esc(m.user_id)}">Remove</button>`:''}</div>`).join('')||'<p class="fine">Loading travelers…</p>'):'<p class="fine">Share this route to manage travelers.</p>';
+  if($('journeyMemberList'))$('journeyMemberList').innerHTML=shared?(journeyMembers.map(m=>`<div class="route-member"><span>${dimensionalIcon('person')} ${esc(memberDisplayName(m,'Ledger user'))} ${m.ledger_code?'· #'+esc(m.ledger_code):''} ${m.user_id===j.ownerId?'(Owner)':''}</span>${journeyOwner(j)&&m.user_id!==j.ownerId?`<button type="button" class="secondary" data-route-remove-member="${esc(m.user_id)}">Remove</button>`:''}</div>`).join('')||'<p class="fine">Loading travelers…</p>'):'<p class="fine">Share this route to manage travelers.</p>';
   if($('journeyFilesSection'))$('journeyFilesSection').hidden=!shared;
   if($('journeyFiles'))$('journeyFiles').innerHTML=journeyFileRows()||'<p class="fine">No shared files yet. Add an itinerary, PDF, PowerPoint, or exported Canva file.</p>';
-  if($('journeyDocTraveler'))$('journeyDocTraveler').innerHTML='<option value="">All route members</option>'+journeyMembers.map(m=>`<option value="${esc(m.user_id)}">${esc(user&&m.user_id===user.id?displayName():(m.display_name||'Traveler'))}${m.user_id===j.ownerId?' (Owner)':''}</option>`).join('');
+  if($('journeyDocTraveler'))$('journeyDocTraveler').innerHTML='<option value="">All route members</option>'+journeyMembers.map(m=>`<option value="${esc(m.user_id)}">${esc(memberDisplayName(m))}${m.user_id===j.ownerId?' (Owner)':''}</option>`).join('');
   if($('journeyDocStop'))$('journeyDocStop').innerHTML='<option value="">General itinerary / documents</option>'+(j.stops||[]).map(p=>`<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('');
   if($('journeyLinkForm'))$('journeyLinkForm').hidden=!shared||!journeyOwner(j);
   if($('journeyLinks'))$('journeyLinks').innerHTML=(j.links||[]).map(l=>{
@@ -4472,14 +4511,14 @@ function routeTicketTravelers(j){
   const add=(label,key,isOwner=false)=>{label=String(label||'').trim();key=String(key||label).trim().toUpperCase();if(!label||seen.has(key))return;seen.add(key);out.push({label,key,isOwner,isSelf:!!user&&String(key)===String(user.id).toUpperCase()});};
   const owner=journeyMembers.find(m=>m.user_id===j.ownerId);
   const ownerName=(user&&j.ownerId===user.id?displayName():'')||owner?.display_name||(journeyOwner(j)?displayName():'')||'Owner';
-  add(ownerName,j.ownerId||profile?.code||'owner',true);
-  (journeyMembers||[]).forEach(m=>add(m.display_name||'Traveler',m.user_id,m.user_id===j.ownerId));
+  add(owner ? memberDisplayName(owner,'Owner') : ownerName,j.ownerId||profile?.code||'owner',true);
+  (journeyMembers||[]).forEach(m=>add(memberDisplayName(m),m.user_id,m.user_id===j.ownerId));
   const memberCodes=new Set((journeyMembers||[]).map(m=>parseLedgerId(m.ledger_code||'')).filter(Boolean));
   (j.travelers||[]).forEach(t=>{
     const code=parseLedgerId(t.code||'');
     if(code&&(memberCodes.has(code)||code===profile?.code))return;
     if(!code&&String(t.name||'').trim().toLowerCase()===ownerName.toLowerCase())return;
-    add((code&&j._currentTravelerNames?.get(code))||t.name||t.code||'Traveler',t.code||t.name,false);
+    add(friendDisplayName({...t,name:(code&&j._currentTravelerNames?.get(code))||t.name||t.code||'Traveler'},'Traveler'),t.code||t.name,false);
   });
   const me=out.findIndex(p=>p.isSelf);
   if(me>0)out.unshift(...out.splice(me,1));
@@ -4882,7 +4921,7 @@ function routeActionMenu(j){
 }
 function routeTravelerChips(){
   const el=$('routeParticipantChips');if(!el)return;
-  el.innerHTML=routeTravelerDraft.map((p,i)=>`<span class="route-person-chip"><span>${esc(p.name)}${p.code?' (#'+esc(p.code)+')':''}</span>${isSelfTraveler(p)?'':`<button type="button" aria-label="Remove ${esc(p.name)}" data-remove-route-person="${i}">×</button>`}</span>`).join('');
+  el.innerHTML=routeTravelerDraft.map((p,i)=>`<span class="route-person-chip"><span>${esc(friendDisplayName(p))}${p.code?' (#'+esc(p.code)+')':''}</span>${isSelfTraveler(p)?'':`<button type="button" aria-label="Remove ${esc(friendDisplayName(p))}" data-remove-route-person="${i}">×</button>`}</span>`).join('');
 }
 async function addRouteTraveler(){
   const el=$('routeParticipantInput'),button=$('routeParticipantAdd');if(!el)return;
@@ -4959,7 +4998,7 @@ function openStopForm(stop=null){
     $('stopTravelersWrap').hidden=!j.shared;
     const assigned=Array.isArray(stop?.travelerIds)?stop.travelerIds:[];
     $('stopTravelers').innerHTML=journeyMembers.map(m=>{
-      const name=user&&m.user_id===user.id?displayName():(m.display_name||'Traveler');
+      const name=memberDisplayName(m);
       const selected=stop ? (!assigned.length || assigned.includes(m.user_id)) : true;
       return `<button type="button" class="part-chip-toggle route-stop-traveler-chip${selected?' on':''}" data-stop-traveler="${esc(m.user_id)}" aria-pressed="${selected}"${!journeyOwner(j)?' disabled':''}>${selected?'✓ ':''}${esc(name)}${m.user_id===j.ownerId?' (Owner)':''}</button><input type="checkbox" value="${esc(m.user_id)}"${selected?' checked':''} hidden>`;
     }).join('');
@@ -5037,7 +5076,7 @@ function routeCostBreakdown(j){
   const people=routeTicketTravelers(j), byKey=new Map();
   const getPerson=(key)=>{const id=String(key||'').toUpperCase();if(!byKey.has(id)){
     const p=people.find(p=>String(p.key).toUpperCase()===id);
-    byKey.set(id,{key:id,name:p?.label||String(key||'Unknown traveler'),tickets:0,stops:0,items:[]});
+    byKey.set(id,{key:id,name:p?.label||friendDisplayName({key,name:String(key||'Unknown traveler')},'Unknown traveler'),tickets:0,stops:0,items:[]});
   }return byKey.get(id);};
   people.forEach(p=>getPerson(p.key));
   let unallocated=0;const unallocatedItems=[];
@@ -5391,7 +5430,7 @@ function renderJourneys(){
     const byDate=(lsGet(stopSortKey())||'date')==='date';
     const last=i>0&&ordered[i-1].date!==p.date;
     const photos=stopPhotoUrls(p);
-    const travelerNames=Array.isArray(p.travelerIds)?p.travelerIds.map(id=>{const member=journeyMembers.find(m=>m.user_id===id);return member?(user&&member.user_id===user.id?displayName():member.display_name||'Traveler')+(member.user_id===j.ownerId?' (Owner)':''):'Traveler';}):[];
+    const travelerNames=Array.isArray(p.travelerIds)?p.travelerIds.map(id=>{const member=journeyMembers.find(m=>m.user_id===id);return member?memberDisplayName(member)+(member.user_id===j.ownerId?' (Owner)':''):'Traveler';}):[];
     return `${byDate&&(i===0||last)?`<div class="journey-day-label">${esc(routeStopDisplayDate(p.date)||'Unscheduled')}</div>`:''}<article class="journey-stop${photos.length?' has-photo':''}${p.archived?' is-archived':''}" data-stop-id="${esc(p.id)}" tabindex="0" role="button" aria-label="View ${esc(p.title)}"><div class="route-stop-card-content">${photos.length?`<div class="route-stop-cover"><img src="${esc(photos[0])}" alt="${esc(p.title)}" loading="lazy"></div>`:''}<div class="journey-stop-main"><div class="journey-stop-meta">${esc(JTYPE[p.type]||'Place')} · ${esc(dateLabel||'Time not set')}</div><strong>${esc(p.title)}</strong>${summary?`<small>${esc(summary)}</small>`:''}${p.notes?`<p>${esc(p.notes)}</p>`:''}${travelerNames.length?`<small>${dimensionalIcon('person')} ${esc(travelerNames.join(', '))}</small>`:''}</div><div class="journey-stop-right"><strong>${money(p.cost)}</strong><span class="journey-stop-edit" aria-hidden="true">${LIST_CHEVRON}</span></div></div></article>`;
   }).join(''):`<div class="journey-empty route-subempty">${itineraryArchiveOpen?'No archived stops.':'No stops yet. Tap + to add one.'}</div>`;
   const tab=itineraryTab();
@@ -5441,8 +5480,7 @@ function openRouteStopDetail(stop){
   const endDateTime=routeStopDateTimeLabel(stop.endDate||(stop.endTime?stop.date:''),stop.endTime);
   const detailRow=(label,value)=>`<div class="route-stop-detail-row"><small>${esc(label)}</small><strong>${esc(value||'Not set')}</strong></div>`;
   const selectedIds=Array.isArray(stop.travelerIds)?stop.travelerIds:[];
-  const selected=selectedIds.map(id=>journeyMembers.find(m=>String(m.user_id)===String(id))?.display_name||
-    (user&&String(user.id)===String(id)?displayName():'Traveler'));
+  const selected=selectedIds.map(id=>memberDisplayName(journeyMembers.find(m=>String(m.user_id)===String(id)),user&&String(user.id)===String(id)?displayName():'Traveler'));
   const travelerLabel=selected.length?selected.join(', '):'All travelers';
   const picture=urls.length?`<div class="route-stop-detail-cover"><img src="${esc(urls[0])}" alt="${esc(stop.title||'Stop')}" loading="eager">${urls.length>1?`<span class="route-stop-detail-photo-count">1 of ${urls.length} photos</span>`:''}</div>`:'';
   const extras=urls.length>1?`<div class="route-stop-detail-thumbnails">${urls.slice(1).map((url,i)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Open photo ${i+2}"><img src="${esc(url)}" alt="Additional stop photo ${i+2}" loading="lazy"></a>`).join('')}</div>`:'';
