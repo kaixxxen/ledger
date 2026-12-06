@@ -5631,3 +5631,80 @@ button:is(.primary,.secondary,.ghost,.icon-btn,.rowbtn,.action-sheet-btn,.route-
 #routeTicketOverlay .route-ticket-person>.row2>input{flex:1 1 80px;min-width:0;width:auto;}
 #routeTicketOverlay .route-ticket-person .route-drive-add{flex:1 1 max-content;width:auto;min-width:max-content;white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important;}
 #routeTicketOverlay .route-drive-add-inner span{white-space:nowrap!important;overflow-wrap:normal!important;}
+
+
+/* v173 — Home / pocket dashboard. All components stay within the page measure. */
+#app #page-home:not([hidden]){--home-mint:#c5e5cf;--home-ink:#203b30;--home-trip:#e4d9f5;--home-trip-ink:#3a3153;display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-areas:"greeting" "summary" "shortcuts" "trips" "calendar" "payments";gap:20px;align-items:start;}
+#app #page-home>.top{grid-area:greeting!important;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+#page-home .home-greeting-copy{min-width:0;flex:1 1 160px;display:grid;gap:5px;}
+#page-home .home-eyebrow{font-size:10px;letter-spacing:.13em;font-weight:700;color:var(--muted);line-height:1.4;}
+#page-home #homeGreeting{font-size:calc(28px * var(--fs-scale));letter-spacing:-.045em;line-height:1.22!important;overflow-wrap:anywhere;}
+#page-home .home-today-line{color:var(--muted);font-size:var(--fs-sm);line-height:1.4;}
+#app #page-home>.home-summary{grid-area:summary!important;position:relative;background:var(--home-mint)!important;color:var(--home-ink)!important;border:1px solid #9ebfa7!important;box-shadow:none!important;padding:22px!important;overflow:hidden;border-radius:var(--radius-lg)!important;}
+#page-home>.home-summary::before,#page-home>.home-summary::after{content:none!important;}
+#page-home .home-summary-top{align-items:center;gap:10px;padding-bottom:16px;}
+#page-home .home-summary-copy{flex:1 1 0;position:relative;min-width:0;gap:7px;}
+#page-home .home-summary-copy small{color:#416550!important;font-size:var(--fs-sm);font-weight:600;}
+#page-home .home-summary-copy .big{color:var(--home-ink)!important;font-size:clamp(25px,calc(32px * var(--fs-scale)),44px);font-weight:750;letter-spacing:-.045em;line-height:1.22!important;}
+#page-home .home-payment-message{font-size:var(--fs-xs);line-height:1.5;color:#416550;overflow-wrap:anywhere;}
+#page-home .home-card-art{width:clamp(66px,23%,132px);height:auto;flex:none;overflow:visible;}
+#page-home .home-progress-wrap{margin:0 0 15px;display:grid;gap:8px;}
+#page-home .home-progress-copy{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:var(--fs-xs);line-height:1.4;color:#416550;}
+#page-home .home-progress-copy strong{color:var(--home-ink);font-weight:650;text-align:right;}
+#page-home .home-payment-progress{height:7px;background:#a7cbb3;border-radius:99px;overflow:hidden;}
+#page-home .home-payment-progress i{display:block;height:100%;width:0;background:#38694d;border-radius:inherit;transition:width .35s ease;}
+#page-home .home-summary .stats{border-top:1px solid #a3c8ae!important;padding-top:12px;}
+#page-home .home-summary .stat+.stat{border-left:1px solid #a3c8ae!important;}
+#page-home .home-summary .stat small{color:#416550!important;}
+#page-home .home-summary .stat b{color:var(--home-ink)!important;font-weight:700;}
+#app #page-home>.home-shortcuts{grid-area:shortcuts!important;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+#page-home .home-shortcuts button{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;min-width:0;min-height:58px;padding:10px 7px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-md);font-size:var(--fs-sm);font-weight:600;white-space:nowrap;}
+#page-home .home-shortcut-art{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:10px;}
+#page-home .home-shortcut-art svg{width:25px;height:25px;overflow:visible;}
+#page-home .home-shortcut-art.mint{background:#d2edda;}#page-home .home-shortcut-art.peach{background:#f4dfcd;}#page-home .home-shortcut-art.lavender{background:#e6dcfa;}
+#app #page-home>#homeUpcomingItineraries{grid-area:trips!important;grid-row:auto!important;grid-column:auto!important;}
+#app #page-home>.home-calendar{grid-area:calendar!important;width:100%;min-width:0;margin:0!important;padding:16px!important;background:var(--card);box-shadow:none;border-radius:var(--radius-lg);}
+#app #page-home>.home-cols{grid-area:payments!important;grid-row:auto!important;grid-column:auto!important;}
+#page-home .home-section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:0 0 10px;}
+#page-home .home-section-heading h2,#page-home #homeUpcomingItineraries .home-upcoming-title{margin:0!important;min-height:0!important;font-size:var(--fs-md)!important;line-height:1.4!important;font-weight:650!important;letter-spacing:-.02em;text-transform:none;color:var(--text);}
+#page-home .home-section-heading p{font-size:var(--fs-xs);color:var(--muted);line-height:1.45;margin-top:4px;}
+#page-home .home-small-action{font-size:var(--fs-xs);font-weight:600;color:var(--muted);white-space:nowrap;padding:4px 0;flex:none;}
+#page-home .home-upcoming-list{gap:8px!important;padding:0!important;background:transparent;border:0;border-radius:0;}
+#app #page-home #homeUpcomingItineraries .home-upcoming-row{position:relative;isolation:isolate;min-height:102px;padding:15px!important;border:1px solid #c9b9e4!important;border-radius:var(--radius-lg)!important;background:var(--home-trip)!important;color:var(--home-trip-ink)!important;overflow:hidden!important;}
+#page-home .home-upcoming-row::after{content:"";position:absolute;z-index:-1;right:-40px;top:-40px;width:145px;height:145px;border:1px dashed #b5a1d5;border-radius:50%;box-shadow:0 0 0 16px #d9c8f0;opacity:.55;pointer-events:none;}
+#page-home .home-upcoming-emoji{background:#f4edff!important;width:40px;height:40px;flex:0 0 40px;}
+#page-home .home-upcoming-title-text,#page-home .home-upcoming-number{color:var(--home-trip-ink)!important;}
+#page-home .home-upcoming-meta,#page-home .home-upcoming-unit{color:#625675!important;}
+#page-home .home-upcoming-number{font-weight:750;font-size:calc(29px * var(--fs-scale));letter-spacing:-.035em!important;}
+#page-home .home-upcoming-number.is-today{font-size:var(--fs-md);}
+#page-home .home-upcoming-side{max-width:38%;}
+#page-home .home-travel-empty{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);}
+#page-home .home-travel-empty-icon{display:grid;place-items:center;background:#e6dcfa;border-radius:12px;width:40px;height:40px;flex:none;}
+#page-home .home-travel-empty-icon svg{width:25px;height:25px;}
+#page-home .home-travel-empty>div{flex:1 1 125px;min-width:0;}
+#page-home .home-travel-empty strong{font-size:var(--fs-base);font-weight:650;}#page-home .home-travel-empty p{font-size:var(--fs-xs);color:var(--muted);margin-top:4px;}
+#page-home .home-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;align-items:center;}
+#page-home .home-calendar-weekday{color:var(--muted);font-size:var(--fs-xs);text-align:center;padding:4px 0 7px;}
+#page-home .home-calendar-day{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;min-width:0;min-height:35px;border:1px solid transparent;border-radius:9px;font-size:var(--fs-sm);font-variant-numeric:tabular-nums;color:var(--muted);line-height:1.2;}
+#page-home .home-calendar-day.has-payment{background:var(--bar);color:var(--text);font-weight:650;}
+#page-home .home-calendar-day.is-today{border-color:var(--muted);color:var(--text);}
+#page-home .home-calendar-day.is-selected{background:var(--home-mint);color:var(--home-ink);border-color:#639c80;}
+#page-home .home-calendar-dots{display:flex;gap:3px;height:5px;}
+#page-home .home-calendar-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:12px;color:var(--muted);font-size:var(--fs-xs);}
+#page-home .home-calendar-legend>span{display:flex;align-items:center;gap:5px;white-space:nowrap;}
+#page-home :is(.home-calendar-dots,.home-calendar-legend) i{display:inline-block;width:6px;height:6px;border-radius:50%;flex:none;}
+#page-home :is(.home-calendar-dots,.home-calendar-legend) i.open{background:#d49a50;}
+#page-home :is(.home-calendar-dots,.home-calendar-legend) i.paid{background:#4f9c70;}
+#page-home .home-calendar-legend i.today{background:transparent;border:1px solid var(--muted);}
+#page-home .home-payment-filters{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 10px;}
+#page-home .home-payment-filters button{padding:7px 12px;border-radius:var(--radius-pill);border:1px solid var(--line);font-size:var(--fs-xs);font-weight:600;color:var(--muted);white-space:nowrap;}
+#page-home .home-payment-filters button[aria-pressed="true"]{background:var(--home-mint);border-color:#a3c8ae;color:var(--home-ink);}
+#page-home .home-filter-date-label{font-size:var(--fs-xs);color:var(--muted);margin-bottom:8px;}
+#page-home #cardReminders .home-payment-icon{background:#e3e8f5;color:#536284;}
+#page-home #cardReminders .card-reminder-item{min-height:69px;}
+@media(min-width:1100px){#app #page-home:not([hidden]){grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);grid-template-areas:"greeting greeting" "summary summary" "shortcuts shortcuts" "payments trips" "payments calendar";gap:18px 16px;}#page-home .home-card-art{width:140px;}#page-home .home-calendar-day{min-height:32px;}}
+@media(max-width:390px){#app #page-home:not([hidden]){gap:17px;}#app #page-home>.home-summary{padding:15px!important;}#page-home .home-summary-copy .big{font-size:calc(28px * var(--fs-scale));}#page-home .home-card-art{width:67px;}#page-home .home-shortcuts button{flex-direction:column;gap:6px;padding:9px 4px;}#page-home .home-shortcuts button>span:last-child{font-size:var(--fs-xs);}#page-home .home-upcoming-emoji{width:34px;height:34px;flex-basis:34px;}#app #page-home #homeUpcomingItineraries .home-upcoming-row{padding:12px!important;gap:9px;}#app #page-home>.home-calendar{padding:12px!important;}}
+@media(prefers-reduced-motion:reduce){#page-home .home-payment-progress i{transition:none;}}
+
+#app #page-home>#homeUpcomingItineraries{grid-area:trips!important;}
+#app #page-home>.home-cols{grid-area:payments!important;}

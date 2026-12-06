@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// v172: single-line action labels and responsive button groups.
+// v173: playful Home dashboard, payment progress, interactive calendar and shortcuts.
 
 
 const CFG = window.LEDGER_CONFIG || {};
@@ -1036,11 +1036,11 @@ function renderUpcomingItineraryCountdowns(){
     .sort((a,b)=>a.startDate.localeCompare(b.startDate)).slice(0,2);
   home.classList.toggle('has-upcoming',routes.length>0);
   panel.classList.add('home-upcoming-itineraries');
-  panel.hidden=!routes.length;
-  if(!routes.length){panel.replaceChildren();return;}
+  panel.hidden=false;
+  if(!routes.length){panel.innerHTML='<div class="home-section-heading"><h2 class="home-upcoming-title">Next adventures</h2></div><div class="home-travel-empty"><span class="home-travel-empty-icon">'+dimensionalIcon('plane')+'</span><div><strong>Somewhere new?</strong><p>Plan a trip and start your countdown.</p></div><button type="button" class="home-small-action" data-home-action="journey">Plan a trip</button></div>';panel._upcomingMarkup='';return;}
   // ISO dates are calendar dates; UTC subtraction avoids daylight-saving drift.
   const dayNumber=iso=>Date.parse(iso+'T00:00:00Z')/86400000;
-  const markup='<h2 class="home-upcoming-title">Upcoming itineraries</h2><div class="home-upcoming-list">'+routes.map(j=>{
+  const markup='<div class="home-section-heading"><h2 class="home-upcoming-title">Next adventures</h2><button type="button" class="home-small-action" data-home-action="journeys">View all</button></div><div class="home-upcoming-list">'+routes.map(j=>{
     const days=Math.max(0,dayNumber(j.startDate)-dayNumber(todayISO));
     const label=days===0?'Departure day':days===1?'day left':'days left';
     const formatted=new Date(j.startDate+'T12:00:00').toLocaleDateString(undefined,{day:'2-digit',month:'short',year:'numeric'});
@@ -1088,6 +1088,28 @@ function homeMonthCardStatuses() {
   return (state.cards||[]).filter(c=>c&&c.type!=='debit')
     .flatMap(c=>homeCardDuesForMonth(c));
 }
+let homePaymentFilter='all', homeSelectedDate='';
+function renderHomeCalendar(credit){
+  const grid=$('homeCalendarGrid');if(!grid)return;
+  const year=view.getFullYear(),month=view.getMonth();
+  const first=new Date(year,month,1).getDay(),last=new Date(year,month+1,0).getDate();
+  const byDate=new Map();
+  credit.forEach(c=>{const key=ymd(c.dueDate);if(!byDate.has(key))byDate.set(key,[]);byDate.get(key).push(c);});
+  if(homeSelectedDate&&!byDate.has(homeSelectedDate))homeSelectedDate='';
+  const todayKey=today();
+  let markup=['S','M','T','W','T','F','S'].map((d,i)=>`<span class="home-calendar-weekday" aria-label="${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][i]}">${d}</span>`).join('');
+  for(let i=0;i<first;i++)markup+='<span aria-hidden="true"></span>';
+  for(let day=1;day<=last;day++){
+    const key=`${year}-${pad(month+1)}-${pad(day)}`,items=byDate.get(key)||[];
+    const hasOpen=items.some(c=>!c.paid),hasPaid=items.some(c=>c.paid),cls=(key===todayKey?' is-today':'')+(key===homeSelectedDate?' is-selected':'');
+    const dots=`<span class="home-calendar-dots">${hasOpen?'<i class="open"></i>':''}${hasPaid?'<i class="paid"></i>':''}</span>`;
+    const label=`${fmtLong(new Date(year,month,day))}, ${items.length} ${items.length===1?'payment':'payments'}`;
+    markup+=items.length?`<button type="button" class="home-calendar-day has-payment${cls}" data-home-date="${key}" aria-label="${esc(label)}" aria-pressed="${key===homeSelectedDate}"><span>${day}</span>${dots}</button>`:`<span class="home-calendar-day${cls}" aria-label="${esc(label)}"><span>${day}</span>${dots}</span>`;
+  }
+  grid.innerHTML=markup;
+  $('homeClearDate').hidden=!homeSelectedDate;
+  $('homeCalendarSubtitle').textContent=credit.length?'Tap a marked date to see its payments.':'No payments recorded for this month.';
+}
 function renderHome() {
   // v133: No new transaction logging. Home reflects manually entered credit-card dues.
   const credit=homeMonthCardStatuses();
@@ -1097,7 +1119,16 @@ function renderHome() {
   const upcoming=open.slice().sort((a,b)=>a.daysLeft-b.daysLeft)[0];
   if($('leftLabel'))$('leftLabel').textContent='Total credit card due';
   if($('left')) { $('left').textContent=money(outstanding); $('left').classList.remove('neg'); }
-  if($('inc'))$('inc').textContent=String(credit.length);
+  if($('inc'))$('inc').textContent=String(new Set(credit.map(c=>c.id)).size);
+  const paidCount=credit.filter(c=>c.paid).length,total=credit.length,percent=total?Math.round(paidCount/total*100):0;
+  $('homeTodayLine').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+  $('homePaymentMessage').textContent=!total?'A fresh month to make your own.':paidCount===total?'All recorded payments are marked paid.':outstanding===0?'No outstanding amount for this month.':`${open.length} ${open.length===1?'payment':'payments'} still to mark paid.`;
+  $('homeProgressWrap').hidden=!total;
+  $('homeProgressText').textContent=`${paidCount} of ${total} paid`;
+  $('homePaymentProgress').setAttribute('aria-valuenow',String(percent));
+  $('homePaymentProgress').setAttribute('aria-valuetext',`${paidCount} of ${total} statements marked paid`);
+  $('homePaymentProgress').firstElementChild.style.width=percent+'%';
+  renderHomeCalendar(credit);
   if($('exp'))$('exp').textContent=money(soon);
   if($('bud'))$('bud').textContent=upcoming?fmtShort(upcoming.dueDate):'—';
   if($('prog'))$('prog').hidden=true;
@@ -1181,14 +1212,18 @@ function dueBadge(s) {
 function renderCardReminders() {
   const el = $('cardReminders');
   if (!el) return;
+  $$('[data-home-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.homeFilter===homePaymentFilter)));
+  const dateLabel=$('homeFilterDateLabel');dateLabel.hidden=!homeSelectedDate;
+  if(homeSelectedDate)dateLabel.textContent='Showing '+fmtLong(new Date(homeSelectedDate+'T00:00:00'));
   const creditCards = (state.cards || []).filter(c => c && c.type !== 'debit');
   if (!creditCards.length) {
     el.innerHTML = '<p class="muted">No credit cards added yet.</p>';
     return;
   }
-  const statuses = homeMonthCardStatuses()
+  const all=homeMonthCardStatuses();
+  const statuses=all.filter(c=>(!homeSelectedDate||ymd(c.dueDate)===homeSelectedDate)&&(homePaymentFilter==='all'||(homePaymentFilter==='paid'?c.paid:!c.paid)))
     .sort((a,b)=>(a.paid-b.paid)||(a.daysLeft-b.daysLeft));
-  if(!statuses.length) { el.innerHTML='<p class="muted">No credit-card payments due this month.</p>'; return; }
+  if(!statuses.length) { el.innerHTML='<p class="muted">'+(all.length?'No payments match this selection.':'No credit-card payments due this month.')+'</p>'; return; }
   el.innerHTML = limited('reminders', statuses).map(c => {
     const badge = dueBadge(c);
     const dueDate = c.dueDate instanceof Date && !isNaN(c.dueDate) ? fmtLong(c.dueDate) : 'Not set';
@@ -3472,10 +3507,26 @@ function bind() {
   document.addEventListener('click', e => {
     const b = e.target.closest('button[data-m]'); if (!b) return;
     view = new Date(view.getFullYear(), view.getMonth() + Number(b.dataset.m), 1);
+    homeSelectedDate='';homePaymentFilter='all';expanded.reminders=false;
     expanded.tx = false; renderAll();
   });
 
   if ($('btnManageCardsHome')) $('btnManageCardsHome').onclick = () => { location.hash = '#expenses'; };
+  $('page-home')?.addEventListener('click',e=>{
+    const action=e.target.closest('[data-home-action]')?.dataset.homeAction;
+    if(action){
+      if(action==='card')openCardModal(null);
+      else if(action==='bill'){creatingTrip=false;openBillEditor(null);}
+      else if(action==='journey')openJourneyForm();
+      else if(action==='journeys'){activeJourneyId=null;routeArchiveView=false;location.hash='#journeys';route();}
+      return;
+    }
+    const filter=e.target.closest('[data-home-filter]');
+    if(filter){homePaymentFilter=filter.dataset.homeFilter;expanded.reminders=false;renderCardReminders();return;}
+    const date=e.target.closest('[data-home-date]');
+    if(date){homeSelectedDate=homeSelectedDate===date.dataset.homeDate?'':date.dataset.homeDate;homePaymentFilter='all';expanded.reminders=false;renderHomeCalendar(homeMonthCardStatuses());renderCardReminders();if(homeSelectedDate)$('cardRemindersSection')?.scrollIntoView({block:'nearest',behavior:'auto'});return;}
+    if(e.target.closest('#homeClearDate')){homeSelectedDate='';expanded.reminders=false;renderHomeCalendar(homeMonthCardStatuses());renderCardReminders();}
+  });
 
   on('typeSeg', 'click', e => {
     const b = e.target.closest('button'); if (!b) return;
