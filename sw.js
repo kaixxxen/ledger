@@ -1,4 +1,4 @@
-const CACHE='ledger-v173-pocket-dashboard';
+const CACHE='ledger-v174-text-size';
 const SHELL = [
   'index.html', 'styles.css', 'app.js', 'config.js', 'google-picker-config.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'

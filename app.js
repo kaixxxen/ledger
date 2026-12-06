@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// v173: playful Home dashboard, payment progress, interactive calendar and shortcuts.
+// v174: 12 px default base text; retain saved text-size scales.
 
 
 const CFG = window.LEDGER_CONFIG || {};

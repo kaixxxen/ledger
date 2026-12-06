@@ -5248,8 +5248,8 @@ li.tx .meta div,
 :root{
   --radius-sm:8px;--radius-md:12px;--radius-lg:18px;
   --ledger-panel-radius:var(--radius-lg);--ledger-inner-radius:var(--radius-md);--ledger-control-radius:var(--radius-md);
-  --fs-xs:calc(11px * var(--fs-scale));--fs-sm:calc(12px * var(--fs-scale));
-  --fs-base:calc(14px * var(--fs-scale));--fs-md:calc(15px * var(--fs-scale));
+  --fs-xs:calc(10px * var(--fs-scale));--fs-sm:calc(11px * var(--fs-scale));
+  --fs-base:calc(12px * var(--fs-scale));--fs-md:calc(14px * var(--fs-scale));
   --fs-lg:calc(18px * var(--fs-scale));--fs-xl:calc(23px * var(--fs-scale));
   --fs-hero:calc(32px * var(--fs-scale));--pad:16px;--gap:12px;
 }
@@ -5708,3 +5708,6 @@ button:is(.primary,.secondary,.ghost,.icon-btn,.rowbtn,.action-sheet-btn,.route-
 
 #app #page-home>#homeUpcomingItineraries{grid-area:trips!important;}
 #app #page-home>.home-cols{grid-area:payments!important;}
+
+/* v174 — text-size options show the actual base size in CSS pixels. */
+#fontSeg button{font-size:var(--fs-base)!important;font-weight:600;white-space:nowrap;min-width:0;}
